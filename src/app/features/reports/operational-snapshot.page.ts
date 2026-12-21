@@ -1,3 +1,6 @@
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { TrackingRealtime } from '../../core/tracking-realtime';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -27,7 +30,8 @@ interface CountRow { label: string; total: number }
         @case ('error') { <app-page-state kind="error" title="Counts could not be loaded" [problem]="problem()" (retry)="load()" /> }
         @default {
           <dl>@for (row of rows(); track row.label) { <dt>{{ row.label }}</dt><dd>{{ row.total }}</dd> }</dl>
-          <p>Read completed: {{ fetchedAt() }}. No device online/offline or deviation counts are inferred.</p>
+          <p>Live tracker summary: {{ trackingSummary() }}</p>
+          <p>Read completed: {{ fetchedAt() }}. Fleet counts do not infer tracker status or deviations.</p>
           <button mat-button (click)="exportCsv()">Export counts CSV</button>
           <button mat-button (click)="print()">Print / save PDF</button>
           <button mat-stroked-button (click)="load()">Refresh counts</button>
@@ -61,7 +65,34 @@ export class OperationalSnapshotPage {
   protected readonly apiHealth = signal('Not checked');
   protected readonly dbHealth = signal('Not checked');
 
-  constructor() { this.load(); this.loadHealth(); }
+  private readonly auth = inject(AuthService, { optional: true });
+  protected readonly trackingSummary = signal('Not available');
+
+  constructor() {
+    this.load(); this.loadHealth();
+    const engine = new TrackingRealtime({
+      apiBase: this.api,
+      pageUrl: window.location.href,
+      token: () => this.auth?.token() ?? null,
+      reconcile: async (_reason, signal) => {
+        try {
+          const result = await firstValueFrom(this.http.get<{ summary: {
+            online: number; offline: number; unknown: number; current: number; offRoute: number;
+          } }>(`${this.api}/admin/tracking/vehicles`).pipe(takeUntil(fromEvent(signal, 'abort'))));
+          if (signal.aborted || !this.auth?.token()) return;
+          const s = result.summary;
+          if (![s.online, s.offline, s.unknown, s.current, s.offRoute].every(n => Number.isInteger(n) && n >= 0)) {
+            throw new Error('Invalid tracking summary');
+          }
+          this.trackingSummary.set(`${s.online} online · ${s.offline} offline · ${s.unknown} unknown · ${s.current} current · ${s.offRoute} off route`);
+        } catch {
+          if (!signal.aborted) this.trackingSummary.set('Not available');
+        }
+      },
+    });
+    if (this.auth?.token()) engine.start();
+    this.destroyRef.onDestroy(() => engine.stop());
+  }
   protected load(): void {
     this.state.set('loading'); this.problem.set(null);
     const params = { page: 1, pageSize: 1 };
