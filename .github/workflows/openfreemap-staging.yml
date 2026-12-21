@@ -37,7 +37,7 @@ jobs:
             window.violations=[]; window.errors=[];
             addEventListener('securitypolicyviolation',e=>violations.push(e.violatedDirective));
             m.setWorkerUrl('/maplibre-gl-worker.mjs');
-            const map=new m.Map({container:'map',style:'${style}',center:[120.98,14.59],zoom:11,attributionControl:false});
+            const map=new m.Map({container:'map',style:'${style}',center:[120.98,14.59],zoom:11,attributionControl:false,transformRequest:url=>new URL(url,location.href).origin==='https://tiles.openfreemap.org'?{url,referrerPolicy:'no-referrer',credentials:'same-origin'}:{url}});
             map.addControl(new m.AttributionControl({compact:false}));
             map.on('error',e=>errors.push(String(e.error?.message??e)));
             map.once('idle',()=>window.mapIdle=true);
@@ -52,7 +52,7 @@ jobs:
             }
             if(filename==='fixture.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(js);}
             if(!assets.has(filename)){res.writeHead(404);return res.end();}
-            res.writeHead(200,{'Content-Type':filename.endsWith('.css')?'text/css':'text/javascript'});
+            res.writeHead(200,{'Content-Type':filename.endsWith('.css')?'text/css':'text/javascript','Referrer-Policy':'no-referrer',...(filename==='maplibre-gl-worker.mjs'?{'Content-Security-Policy':csp}:{})});
             res.end(readFileSync(join(process.env.MAPLIBRE_DIST,filename)));
           });
           (async()=>{
@@ -74,7 +74,7 @@ jobs:
               assert(tiles.includes(200),'no successful Manila vector tiles');
               const credits=await page.locator('.maplibregl-ctrl-attrib').innerText();
               for(const label of ['OpenFreeMap','OpenMapTiles','OpenStreetMap'])assert(credits.includes(label),label);
-              for(const h of await Promise.all(providerRequests))assert(!h.referer&&!h.authorization&&!h.cookie,'interactive request leaked a referrer or credentials');
+              for(const h of await Promise.all(providerRequests))assert(!h.referer&&!h.authorization&&!h.cookie,'interactive provider request included '+['referer','authorization','cookie'].filter(k=>h[k]).join(', '));
               console.log('PASS: Manila Liberty tiles rendered with visible credits, restricted CSP and no provider referrer or credentials.');
             }finally{await browser?.close();server.close();}
           })().catch(e=>{console.error(e);process.exitCode=1;});
