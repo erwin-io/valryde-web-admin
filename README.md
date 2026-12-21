@@ -53,4 +53,4 @@ Tracking Operations remains hidden until Agent B contracts are approved. Page av
 
 ## Repository boundaries
 
-`valryde-api` and `valryde-infra` are reference repositories for Agent E and must not be modified during Admin web work. Shared API, schema, Pusher, Traccar, RBAC, and geospatial contract changes require Tech Lead-controlled coordination.
+`valryde-api` and `valryde-infra` are reference repositories for Agent E and must not be modified during Admin web work. Shared API, schema, native WebSocket, Traccar, RBAC, and geospatial contract changes require Tech Lead-controlled coordination.
