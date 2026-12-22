@@ -12,7 +12,7 @@ import { toApiProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { safeReturnUrl } from '../../core/auth/return-url';
 
-// Matches Agent A `EmailSchema` / `PasswordSchema` limits.
+// Matches Agent A `EmailSchema` / `LoginPasswordSchema` limits.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 @Component({
@@ -37,7 +37,7 @@ export class SignInPage {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.maxLength(254), Validators.pattern(EMAIL_PATTERN)]],
-    password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
+    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
   });
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);

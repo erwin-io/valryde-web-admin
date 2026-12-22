@@ -43,13 +43,13 @@ describe('SignInPage', () => {
     await fill('not-an-email', 'short');
     expect(login).not.toHaveBeenCalled();
     expect(el().textContent).toContain('Enter a valid email address.');
-    expect(el().textContent).toContain('Passwords are 12 to 128 characters.');
+    expect(el().textContent).toContain('Passwords are 8 to 128 characters.');
   });
 
   it('signs in and honours an internal return URL', async () => {
     setup({ returnUrl: '/identity/users' });
-    await fill(' admin@example.test ', 'correct horse battery');
-    expect(login).toHaveBeenCalledWith('admin@example.test', 'correct horse battery');
+    await fill(' admin@example.test ', 'Demo!123');
+    expect(login).toHaveBeenCalledWith('admin@example.test', 'Demo!123');
     expect(navigate).toHaveBeenCalledWith('/identity/users');
   });
 
