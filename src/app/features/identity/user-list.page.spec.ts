@@ -170,4 +170,30 @@ describe('UserListPage', () => {
     expect(el().querySelector('.inline-alert')?.textContent).toContain('User not found');
     expect(el().querySelectorAll('tr.mat-mdc-row')[1].textContent).toContain('Active');
   });
+
+  it('monitors registered commuters with combined role, status and email filters', async () => {
+    const commuter = user({
+      id: '00000000-0000-4000-8000-0000000000cc', displayName: 'Cora Rider',
+      email: 'cora@example.test', roles: ['COMMUTER'], status: 'DISABLED',
+    });
+    const dualRole = user({
+      id: '00000000-0000-4000-8000-0000000000dd', displayName: 'Dan Dual Role',
+      email: 'dan@example.test', roles: ['COMMUTER', 'DRIVER'], status: 'ACTIVE',
+    });
+    await load([me, operator, commuter, dualRole]);
+    component().updateFilter('role', 'COMMUTER');
+    await fixture.whenStable();
+    let rows = el().querySelectorAll('tr.mat-mdc-row');
+    expect([...rows].map(row => row.textContent)).toEqual([
+      expect.stringContaining('Cora Rider'), expect.stringContaining('Dan Dual Role'),
+    ]);
+    component().updateFilter('status', 'DISABLED');
+    component().updateFilter('search', '  CORA@EXAMPLE.TEST  ');
+    await fixture.whenStable();
+    rows = el().querySelectorAll('tr.mat-mdc-row');
+    expect(rows.length).toBe(1);
+    expect(rows[0].textContent).toContain('Disabled');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/identity/users/' + commuter.id);
+    http.expectNone(req => req.method !== 'GET');
+  });
 });

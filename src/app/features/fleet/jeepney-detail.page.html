@@ -1,6 +1,6 @@
 <app-page-header
   [title]="jeepney()?.plateNo ?? 'Jeepney'"
-  description="Registration record and server-resolved route assignment. This view is read-only."
+  description="Registration management and server-resolved route assignment."
   [breadcrumbs]="breadcrumbs()"
 />
 
@@ -52,7 +52,7 @@
           <dd>
             @if (j.operatorId) {
               Operator record <code>{{ j.operatorId }}</code>
-              <span class="unavailable note-line">Name not available until the operator directory API exists.</span>
+              <span class="unavailable note-line">View the operator directory for the operator record.</span>
             } @else {
               <span class="unavailable">No operator linked</span>
             }
@@ -66,6 +66,7 @@
         </dl>
       </section>
 
+      <app-fleet-management mode="edit-jeepney" [jeepney]="j" (saved)="load()" /> <app-fleet-management mode="assign-driver" [jeepney]="j" (saved)="load()" />
       <section class="panel details" aria-labelledby="route-title">
         <h2 id="route-title">Effective route</h2>
         @switch (routeState()) {
@@ -113,11 +114,11 @@
       <aside class="contract-gate details" aria-labelledby="gate-title">
         <mat-icon aria-hidden="true">lock_clock</mat-icon>
         <div>
-          <h2 id="gate-title">Not available in this view</h2>
+          <h2 id="gate-title">Tracking context</h2>
           <p>
-            Driver assignment, group membership, GPS device status, and live location are not shown. The current
-            API has no read endpoint for assignments or membership, and live tracking depends on contracts that
-            are not yet approved.
+            Driver assignment can be managed above; group membership is available on fleet-group records. GPS device status and live location are available on their dedicated pages. The
+            driver directory reports active assignments; the API resolves the effective route.
+
           </p>
         </div>
       </aside>

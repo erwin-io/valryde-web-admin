@@ -19,6 +19,7 @@ import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { FleetGroup, GROUP_STATUS } from './fleet.models';
 import { FleetService } from './fleet.service';
+import { FleetManagement } from './fleet-management';
 import { GroupMembers } from './group-members';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -28,7 +29,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 /** Group details from permitted groups, with G2 paginated membership. */
 @Component({
   selector: 'app-group-detail-page',
-  imports: [DatePipe, MatIconModule, PageHeader, PageState, StatusBadge, GroupMembers, RouterLink],
+  imports: [FleetManagement, DatePipe, MatIconModule, PageHeader, PageState, StatusBadge, GroupMembers, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './group-detail.page.html',
   styleUrls: ['../identity/identity.scss', './fleet.scss'],

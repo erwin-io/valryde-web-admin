@@ -27,6 +27,7 @@ import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { FleetGroup, FleetGroupStatus, GROUP_STATUS, matchesSearch } from './fleet.models';
 import { FleetService } from './fleet.service';
+import { FleetManagement } from './fleet-management';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'denied';
 
@@ -34,6 +35,7 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
 @Component({
   selector: 'app-group-list-page',
   imports: [
+    FleetManagement,
     DatePipe,
     FormsModule,
     MatButtonModule,

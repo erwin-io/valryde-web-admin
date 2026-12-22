@@ -1,6 +1,6 @@
 <app-page-header
   [title]="group()?.name ?? 'Fleet group'"
-  description="Fleet group record. This view is read-only."
+  description="Fleet group management and membership."
   [breadcrumbs]="breadcrumbs()"
 />
 
@@ -52,6 +52,7 @@
         </dl>
       </section>
 
+      <app-fleet-management mode="edit-group" [group]="g" (saved)="load()" /> <app-fleet-management mode="group-members" [group]="g" (saved)="load()" />
       <app-group-members [groupId]="g.id" />
       <aside class="contract-gate details" aria-labelledby="gate-title">
         <mat-icon aria-hidden="true">lock_clock</mat-icon>

@@ -20,6 +20,7 @@ import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { EffectiveRouteDirection, JEEPNEY_STATUS, Jeepney } from './fleet.models';
 import { FleetService } from './fleet.service';
+import { FleetManagement } from './fleet-management';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 type RouteState = 'loading' | 'none' | 'ready' | 'conflict' | 'error';
@@ -27,7 +28,7 @@ type RouteState = 'loading' | 'none' | 'ready' | 'conflict' | 'error';
 /** VEH-02: composed from the jeepney list (no detail GET) plus the server's effective-route resolver. */
 @Component({
   selector: 'app-jeepney-detail-page',
-  imports: [DatePipe, MatButtonModule, MatIconModule, PageHeader, PageState, RouterLink, StatusBadge],
+  imports: [FleetManagement, DatePipe, MatButtonModule, MatIconModule, PageHeader, PageState, RouterLink, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './jeepney-detail.page.html',
   styleUrls: ['../identity/identity.scss', './fleet.scss'],

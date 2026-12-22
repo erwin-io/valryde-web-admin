@@ -1,9 +1,10 @@
 <app-page-header
   title="Jeepneys"
-  description="Monitor every registered jeepney and its registration status. This view is read-only."
+  description="Monitor and manage registered jeepneys and registration status."
   [breadcrumbs]="[{ label: 'Fleet Management' }, { label: 'Jeepneys' }]"
 />
 
+<app-fleet-management mode="create-jeepney" (saved)="load()" />
 <section class="panel" aria-label="Jeepneys">
   <div class="filters" role="search">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">

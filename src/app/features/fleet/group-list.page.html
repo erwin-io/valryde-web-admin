@@ -1,9 +1,10 @@
 <app-page-header
   title="Fleet groups"
-  description="Monitor operator fleet groups and their status. This view is read-only."
+  description="Monitor and manage operator fleet groups and their status."
   [breadcrumbs]="[{ label: 'Fleet Management' }, { label: 'Fleet groups' }]"
 />
 
+<app-fleet-management mode="create-group" (saved)="load()" />
 <section class="panel" aria-label="Fleet groups">
   <div class="filters" role="search">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
