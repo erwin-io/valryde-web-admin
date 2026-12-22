@@ -201,6 +201,15 @@
         </section>
       }
 
+      @if (canVerify() ? null : problemFor('verification'); as p) {
+        <p class="inline-alert" role="alert">
+          Verification was not recorded. {{ p.message }} @if (p.requestId) { (Request ID: <code>{{ p.requestId }}</code>) }
+        </p>
+      }
+      @if (r.status === 'INSTALLED' && r.verificationStatus !== 'VERIFIED' && !mapping()) {
+        <p class="section-note">Map a device before recording verification.</p>
+      }
+
       @if (canVerify()) {
         <section class="panel details" aria-labelledby="verify-title">
           <h2 id="verify-title">Verification</h2>

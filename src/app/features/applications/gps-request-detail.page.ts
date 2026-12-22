@@ -104,7 +104,7 @@ export class GpsRequestDetailPage implements OnInit {
   });
   protected readonly canVerify = computed(() => {
     const r = this.request();
-    return r?.status === 'INSTALLED' && r.verificationStatus !== 'VERIFIED';
+    return r?.status === 'INSTALLED' && r.verificationStatus !== 'VERIFIED' && this.mapping() !== null;
   });
   protected readonly recordedChecks = computed(() => {
     const c = this.request()?.verificationChecks ?? {};
@@ -318,7 +318,7 @@ export class GpsRequestDetailPage implements OnInit {
           this.saving.set(null);
           const problem = toApiProblem(err);
           this.actionProblem.set({ action, problem });
-          if (problem.code === 'CONFLICT' || problem.code === 'DEVICE_MAPPING_CONFLICT') this.load();
+          if (problem.code === 'CONFLICT' || problem.code === 'DEVICE_MAPPING_CONFLICT' || problem.code === 'GPS_NOT_INSTALLED') this.load();
         },
       });
   }

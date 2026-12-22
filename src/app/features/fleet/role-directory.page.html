@@ -9,6 +9,7 @@
     >. <a routerLink="/fleet/drivers">View all drivers</a>
   </p>
 }
+@if (role() === 'OPERATOR' && state() !== 'denied') { <app-operator-lifecycle [selected]="operatorEdit()" (dismissed)="operatorEdit.set(null)" (changed)="load()" /> }
 <section class="panel" [attr.aria-label]="title()">
   <form class="filters" role="search" (ngSubmit)="applyFilters()">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
@@ -81,6 +82,7 @@
                 entry.displayName
               }}</a>
               <span class="secondary-cell">{{ entry.email }}</span>
+              @if (operator(entry); as op) { <button mat-button type="button" (click)="operatorEdit.set(op)" [attr.aria-label]="'Edit operator name for ' + op.displayName">Edit name</button> }
             </td>
           </ng-container>
           <ng-container matColumnDef="businessStatus">

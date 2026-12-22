@@ -47,6 +47,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { label: 'Operational snapshot', icon: 'monitor_heart', route: '/system/reports/operations' },
       { label: 'Transit snapshot', icon: 'table_view', route: '/system/reports/transit' },
+      { label: 'Tracking reports', icon: 'analytics', route: '/system/reports/tracking' },
     ],
   },
 ];

@@ -1,0 +1,75 @@
+<app-page-header title="Tracking reports and system health" description="Authorized component checks and bounded historical reports. Historical positions are never live tracking." />
+<section class="panel" aria-labelledby="health-title">
+  <h2 id="health-title">Component health</h2>
+  @switch (healthState()) {
+    @case ('loading') { <p role="status">Checking components…</p> }
+    @case ('denied') { <p role="alert">Component access denied.</p> }
+    @case ('unavailable') { <p role="alert">Component health unknown. The check did not establish readiness.</p> }
+    @case ('ready') {
+      @if (health(); as result) {
+        <dl>
+          <dt>VALRYDE API</dt><dd>{{ status(result.api) }}</dd>
+          <dt>Application database</dt><dd>{{ status(result.database) }}</dd>
+          <dt>Tracking Bridge writer lease</dt><dd>{{ status(result.bridgeWriter) }}</dd>
+          <dt>Traccar REST probe</dt><dd>{{ status(result.traccarRest) }}</dd>
+          <dt>Checked at</dt><dd>{{ result.checkedAt | date:'medium' }}</dd>
+          <dt>Physical GPS devices and client delivery</dt><dd>Not measured by this check</dd>
+        </dl>
+      }
+    }
+  }
+  <p>A valid writer lease is not proof of a physical tracker or WebSocket delivery. Traccar REST may be not configured in this environment.</p>
+  <button type="button" (click)="reloadHealth()" [disabled]="healthState() === 'loading' || healthState() === 'denied'">Refresh component health</button>
+</section>
+<section class="panel" aria-labelledby="report-title">
+  <h2 id="report-title">Historical tracking report</h2>
+  <form (submit)="$event.preventDefault(); submit()">
+    <label>Report type <select [value]="kind()" (change)="kind.set($any($event.target).value)">
+      <option value="positions">GPS positions (24 hours maximum)</option><option value="events">Deviation / re-entry records (30 days maximum)</option>
+    </select></label>
+    <label>Jeepney <select [value]="jeepney()" (change)="jeepney.set($any($event.target).value)">
+      <option value="">{{ kind() === 'positions' ? 'Choose vehicle' : 'All vehicles' }}</option>
+      @for (v of vehicles(); track v.id) { <option [value]="v.id">{{ v.plateNo }}</option> }
+    </select></label>
+    <label>From (local time) <input type="datetime-local" [value]="from()" (input)="from.set($any($event.target).value)" required /></label>
+    <label>To (local time) <input type="datetime-local" [value]="to()" (input)="to.set($any($event.target).value)" required /></label>
+    <button type="submit" [disabled]="reportState() === 'denied'">Load report</button>
+  </form>
+  @if (fleetState() === 'unavailable') { <p role="alert">Vehicle list unavailable. <button type="button" (click)="loadFleet()">Retry vehicle list</button></p> }
+  @if (inputError()) { <p role="alert">{{ inputError() }}</p> }
+  @switch (reportState()) {
+    @case ('loading') { <p role="status">Loading report…</p> }
+    @case ('denied') { <p role="alert">Report access denied.</p> }
+    @case ('unavailable') { <p role="alert">Report unavailable. GPS history requires a configured, reachable Traccar provider; no empty history is inferred from a failed request.</p> }
+    @case ('ready') {
+      @if (query(); as q) {
+        <p>Requested range: {{ q.from | date:'medium' }} to {{ q.to | date:'medium' }}.</p>
+        @if (q.kind === 'positions') {
+          @if (!positions().length) { <p>No GPS positions returned for this authorized vehicle and period.</p> }
+          @else {
+            <div class="table-wrap"><table><caption>GPS history for {{ q.jeepneyId }}</caption>
+            <thead><tr><th scope="col">Fix time</th><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Speed (km/h)</th><th scope="col">Heading</th></tr></thead>
+            <tbody>@for (p of positions(); track $index) { <tr><td>{{ p.fixTime | date:'medium' }}</td><td>{{ p.latitude }}</td><td>{{ p.longitude }}</td><td>{{ p.speedKph | number:'1.0-1' }}</td><td>{{ p.heading | number:'1.0-1' }}</td></tr> }</tbody>
+            </table></div>
+          }
+        } @else {
+          @if (!events().length) { <p>No recorded deviation or re-entry events in the selected period.</p> }
+          @else {
+            <div class="table-wrap"><table><caption>Recorded compliance events</caption>
+            <thead><tr><th scope="col">Fix time</th><th scope="col">Jeepney ID</th><th scope="col">Direction ID</th><th scope="col">Event</th><th scope="col">Distance</th><th scope="col">Corridor</th></tr></thead>
+            <tbody>@for (e of events(); track e.id) { <tr><td>{{ e.fixTime | date:'medium' }}</td><td>{{ e.jeepneyId }}</td><td>{{ e.directionId }}</td><td>{{ e.type === 'ROUTE_DEVIATION' ? 'Deviation' : 'Re-entry' }}</td><td>{{ e.distanceM | number:'1.0-1' }} m</td><td>{{ e.corridorM }} m</td></tr> }</tbody>
+            </table></div>
+          }
+        }
+        <nav aria-label="Report pages">
+          <button type="button" (click)="previous()" [disabled]="q.offset === 0">Previous</button>
+          <span> Page {{ q.offset / 50 + 1 }} </span>
+          <button type="button" (click)="page(nextOffset()!)" [disabled]="nextOffset() === null">Next</button>
+        </nav>
+        <p>Export and print include this loaded page only, not the entire historical range.</p>
+        <button type="button" (click)="exportCsv()" [disabled]="positions().length + events().length === 0">Export current page CSV</button>
+        <button type="button" (click)="print()">Print / save PDF</button>
+      }
+    }
+  }
+</section>

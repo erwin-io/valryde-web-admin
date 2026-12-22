@@ -28,6 +28,7 @@ import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { STATUS_PRESENTATION } from '../identity/user-presentation';
 import { DirectoryPage, DirectoryQuery, DriverEntry, OperatorEntry } from './directory.models';
+import { OperatorLifecycle } from './operator-lifecycle';
 import { DirectoryService } from './directory.service';
 
 export type DirectoryRole = 'OPERATOR' | 'DRIVER';
@@ -49,6 +50,7 @@ type Entry = OperatorEntry | DriverEntry;
     PageState,
     RouterLink,
     StatusBadge,
+    OperatorLifecycle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './role-directory.page.html',
@@ -70,6 +72,7 @@ export class RoleDirectoryPage {
   protected readonly state = signal<'loading' | 'ready' | 'error' | 'denied'>('loading');
   protected readonly problem = signal<ApiProblem | null>(null);
   protected readonly entries = signal<Entry[]>([]);
+  protected readonly operatorEdit = signal<OperatorEntry | null>(null);
   protected readonly search = signal('');
   protected readonly status = signal<UserStatus | ''>('');
   protected readonly associated = signal<'' | 'true' | 'false'>('');

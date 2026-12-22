@@ -35,7 +35,7 @@ export interface GpsSetupRequest {
   updatedAt: string;
 }
 
-/** Returned once by the mapping POST; Agent A has no read endpoint for mappings. */
+/** Application-owned mapping returned by the Admin mapping GET and POST. */
 export interface DeviceMapping {
   id: string;
   gpsSetupRequestId: string;

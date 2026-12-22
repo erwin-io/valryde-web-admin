@@ -139,6 +139,20 @@ describe('GpsRequestDetailPage', () => {
     expect(text()).toContain('Invalid GPS setup transition');
   });
 
+  it('marks a scheduled installation and rereads the installed status', async () => {
+    await open({ status: 'SCHEDULED', scheduledAt: '2026-11-02T10:00:00.000Z' }, savedMapping);
+    await click('Mark installed');
+    const patch = http.expectOne({ method: 'PATCH', url: BASE + '/status' });
+    expect(patch.request.body).toEqual({ status: 'INSTALLED' });
+    patch.flush({ request: gpsRequest({ id: ID, status: 'INSTALLED', verificationStatus: 'PENDING' }) });
+    await fixture.whenStable();
+    flushLoad({ status: 'INSTALLED', verificationStatus: 'PENDING', installedAt: '2026-11-02T11:00:00.000Z' }, savedMapping);
+    await fixture.whenStable();
+    expect(buttons()).not.toContain('Mark installed');
+    expect(buttons()).toContain('Record verification');
+  });
+
+
   describe('device mapping', () => {
     it('validates the IMEI before calling the API', async () => {
       await open({ status: 'SCHEDULED' });
@@ -180,8 +194,17 @@ describe('GpsRequestDetailPage', () => {
   });
 
   describe('verification', () => {
-    it('activates only when all four checks pass', async () => {
+    it('requires a saved device mapping before allowing verification', async () => {
       await open({ status: 'INSTALLED', verificationStatus: 'PENDING' });
+      expect(text()).toContain('Map a device before recording verification');
+      expect(el().querySelector('section[aria-labelledby="verify-title"] form')).toBeNull();
+      expect(dialogOpen).not.toHaveBeenCalled();
+      http.expectNone(BASE + '/verification');
+    });
+
+
+    it('activates only when all four checks pass', async () => {
+      await open({ status: 'INSTALLED', verificationStatus: 'PENDING' }, savedMapping);
       page().verificationForm.setValue({ powerOk: true, simOk: true, serverOk: true, gpsFixOk: true, notes: '' });
       await submitForm('verify-title');
       expect(dialogOpen.mock.calls[0][1].data.message).toContain('will be activated');
@@ -196,20 +219,23 @@ describe('GpsRequestDetailPage', () => {
     });
 
     it('records a failure with notes when a check fails', async () => {
-      await open({ status: 'INSTALLED', verificationStatus: 'PENDING' });
+      await open({ status: 'INSTALLED', verificationStatus: 'PENDING' }, savedMapping);
       page().verificationForm.setValue({ powerOk: true, simOk: true, serverOk: true, gpsFixOk: false, notes: 'No fix indoors' });
       await submitForm('verify-title');
       expect(dialogOpen.mock.calls[0][1].data.destructive).toBe(true);
       expect(http.expectOne(`${BASE}/verification`).request.body).toEqual({ powerOk: true, simOk: true, serverOk: true, gpsFixOk: false, notes: 'No fix indoors' });
     });
 
-    it('shows the server explanation when no device is mapped (409 GPS_NOT_INSTALLED)', async () => {
-      await open({ status: 'INSTALLED', verificationStatus: 'PENDING' });
+    it('shows the server explanation and refetches on a stale mapping (409 GPS_NOT_INSTALLED)', async () => {
+      await open({ status: 'INSTALLED', verificationStatus: 'PENDING' }, savedMapping);
       page().verificationForm.setValue({ powerOk: true, simOk: true, serverOk: true, gpsFixOk: true, notes: '' });
       await submitForm('verify-title');
       http.expectOne(`${BASE}/verification`).flush(apiError('GPS_NOT_INSTALLED', 'A device mapping is required before verification'), { status: 409, statusText: 'Conflict' });
       await fixture.whenStable();
+      flushLoad({ status: 'INSTALLED', verificationStatus: 'PENDING' });
+      await fixture.whenStable();
       expect(text()).toContain('Verification was not recorded. A device mapping is required before verification');
+      expect(el().querySelector('section[aria-labelledby="verify-title"]')).toBeNull();
     });
   });
 
