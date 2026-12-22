@@ -262,6 +262,31 @@ describe('transit forms', () => {
         pagination: { page: 1, pageSize: 20, total: 42, totalPages: 3 } });
     }
 
+    it('shows assignment impact before disabling an active direction and only writes after confirmation', async () => {
+      const f = await directionForm();
+      const form = (f.componentInstance as unknown as { form: { controls: { status: { setValue(v: string): void; markAsDirty(): void } } } }).form;
+      form.controls.status.setValue('ARCHIVED');
+      form.controls.status.markAsDirty();
+      confirm = false;
+      await submit(f);
+      http.expectNone({ method: 'PATCH', url: `/api/admin/route-directions/${north.id}` });
+      preview();
+      expect(dialogOpen.mock.calls[0][1].data).toMatchObject({ destructive: true, confirmLabel: 'Mark Archived' });
+      expect(dialogOpen.mock.calls[0][1].data.message).toContain('42 affected jeepneys');
+      expect(dialogOpen.mock.calls[0][1].data.message).toContain('no longer appear in commuter route lists');
+      await f.whenStable();
+      http.expectNone({ method: 'PATCH', url: `/api/admin/route-directions/${north.id}` });
+      confirm = true;
+      await submit(f);
+      preview();
+      const patch = http.expectOne({ method: 'PATCH', url: `/api/admin/route-directions/${north.id}` });
+      expect(patch.request.body).toEqual({ status: 'ARCHIVED' });
+      patch.flush({ direction: direction({ status: 'ARCHIVED' }) });
+      await f.whenStable();
+      expect(navigate).toHaveBeenCalledWith(['/transit/routes', transitRoute().id]);
+    });
+
+
     it('confirms server totals before persisting a corridor-only patch', async () => {
       const f = await directionForm();
       setValue(f, 'corridorM', '150');

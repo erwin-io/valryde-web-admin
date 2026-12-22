@@ -172,13 +172,20 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
       : null;
     this.saving.set(true);
     this.form.disable();
-    const confirmed$ = patch.corridorM !== undefined
+    const leavingActive = d.status === 'ACTIVE' && patch.status !== undefined && patch.status !== 'ACTIVE';
+    const confirmed$ = patch.corridorM !== undefined || leavingActive
       ? this.service.assignmentImpact(d.id).pipe(
           switchMap(({ impact }) => this.dialog
             .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data: {
-              title: 'Change route corridor?',
-              message: `Change ${d.corridorM} m to ${patch.corridorM} m. Server preview: ${impact.affectedJeepneyCount} affected jeepneys; ${impact.activeDirectAssignmentCount} active direct assignments; ${impact.activeGroupAssignmentCount} active group assignments. The preview is a current snapshot; assignments can change before saving.${confirmation ? ' ' + confirmation.message : ''}`,
-              confirmLabel: 'Save changes',
+              title: patch.corridorM === undefined && confirmation ? confirmation.title : 'Change route corridor?',
+              message: [
+                patch.corridorM === undefined ? '' : `Change ${d.corridorM} m to ${patch.corridorM} m.`,
+                confirmation?.message,
+                `Server preview: ${impact.affectedJeepneyCount} affected jeepneys; ${impact.activeDirectAssignmentCount} active direct assignments; ${impact.activeGroupAssignmentCount} active group assignments.`,
+                'The preview is a current snapshot; assignments can change before saving.',
+              ].filter(Boolean).join(' '),
+              confirmLabel: patch.corridorM === undefined && confirmation ? confirmation.confirmLabel : 'Save changes',
+              destructive: confirmation?.destructive ?? false,
             } }).afterClosed()),
         )
       : confirmation
