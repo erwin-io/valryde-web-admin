@@ -23,7 +23,7 @@ describe('native tracking realtime', () => {
   it('authenticates in the first frame, reconciles after ready and falls back after disconnect', async () => {
     vi.useFakeTimers();
     const socket = new TestSocket();
-    const reconcile = vi.fn(async () => {});
+    const reconcile = vi.fn(async () => undefined);
     const connect = vi.fn(() => socket as unknown as WebSocket);
     const transport = new TrackingRealtime({
       apiBase: '/api', pageUrl: 'https://example.com', token: () => 'fixture-token',
