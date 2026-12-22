@@ -15,6 +15,10 @@ describe('native tracking realtime', () => {
 
   it('uses HTTPS/WSS without query credentials and permits local HTTP only on loopback', () => {
     expect(trackingSocketUrl('/api', 'https://example.com')).toBe('wss://example.com/api/ws');
+    expect(trackingSocketUrl('/api', 'https://valryde-web-admin.vercel.app/system/reports/operations'))
+      .toBe('wss://valryde-services-valryde-websocket.vercel.app/api/ws');
+    expect(trackingSocketUrl('/api', 'https://valryde-web-admin.vercel.app.attacker.example/'))
+      .toBe('wss://valryde-web-admin.vercel.app.attacker.example/api/ws');
     expect(trackingSocketUrl('http://127.0.0.1:3000/api', 'https://example.com')).toBe('ws://127.0.0.1:3000/api/ws');
     expect(() => trackingSocketUrl('https://example.com/api?token=x', 'https://example.com')).toThrow();
     expect(() => trackingSocketUrl('http://example.com/api', 'https://example.com')).toThrow();

@@ -16,6 +16,12 @@ export function trackingSocketUrl(apiBase: string, pageUrl: string): string {
       (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))) {
     throw new Error('Tracking WebSocket requires a configured HTTPS API origin');
   }
+  // The owner-approved hosted Admin origin has an independently deployed gateway.
+  // Never derive a cross-origin bearer-token destination from query strings or page input.
+  if (new URL(pageUrl).origin === 'https://valryde-web-admin.vercel.app' &&
+      url.origin === 'https://valryde-web-admin.vercel.app' && url.pathname.replace(/\/$/, '') === '/api') {
+    return 'wss://valryde-services-valryde-websocket.vercel.app/api/ws';
+  }
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.pathname = url.pathname.replace(/\/$/, '') + '/ws';
   return url.toString();
