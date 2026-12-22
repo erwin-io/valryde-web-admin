@@ -35,6 +35,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { label: 'Vehicle applications', icon: 'assignment', route: '/applications/vehicles' },
       { label: 'GPS installations', icon: 'satellite_alt', route: '/applications/gps' },
+      { label: 'GPS devices', icon: 'gps_fixed', route: '/fleet/gps-devices' },
     ],
   },
   {

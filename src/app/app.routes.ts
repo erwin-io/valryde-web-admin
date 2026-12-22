@@ -21,6 +21,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'tracking/deviations', title: 'Route deviations | Valryde Admin', loadComponent: () => import('./features/deviations/deviation.page').then(m => m.DeviationPage) },
+      { path: 'fleet/gps-devices', title: 'GPS devices | Valryde Admin', loadComponent: () => import('./features/gps-inventory/gps-inventory.page').then(m => m.GpsInventoryPage) },
       { path: 'system/geofences', title: 'Geofences | Valryde Admin', loadComponent: () => import('./features/geofences/geofences.page').then(m => m.GeofencesPage) },
       { path: 'tracking', title: 'Live tracking · Valryde Admin', loadComponent: () => import('./features/fleet/live-tracking.page').then(m => m.LiveTrackingPage) },
       {

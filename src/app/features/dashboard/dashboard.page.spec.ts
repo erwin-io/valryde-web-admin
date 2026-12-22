@@ -29,6 +29,17 @@ describe('DashboardPage', () => {
 
   afterEach(() => http.verify());
 
+
+  const trackingUrl = '/api/admin/tracking/vehicles';
+  const flushRegistry = () => {
+    http.expectOne(r => r.url === '/api/operators' && r.params.get('pageSize') === '1').flush({ pagination:{ total: 7 } });
+    http.expectOne('/api/jeepneys').flush({ jeepneys:[{}] });
+    http.expectOne('/api/admin/transit-routes').flush({ routes:[{}, {}] });
+  };
+  const flushTracking = () => http.expectOne(trackingUrl).flush({
+    schemaVersion:1, complete:true, snapshotAt:'2026-12-22T00:00:00Z',
+    summary:{ total:4, online:2, offline:1, unknown:1, current:2, offRoute:1 },
+  });
   const items = () =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('section[aria-labelledby="attention-title"] a')).map(
       (a) => ({ text: a.getAttribute('aria-label'), href: a.getAttribute('href') }),
@@ -36,6 +47,7 @@ describe('DashboardPage', () => {
 
   it('counts pending work from the application and GPS lists and links to filtered queues', async () => {
     await fixture.whenStable();
+    flushRegistry(); flushTracking();
     http.expectOne('/api/vehicle-applications').flush({
       applications: [vehicleApplication(), vehicleApplication({ id: 'a2' }), vehicleApplication({ id: 'a3', status: 'APPROVED' })],
     });
@@ -56,14 +68,44 @@ describe('DashboardPage', () => {
       { text: '1 GPS installations to schedule', href: '/applications/gps?filter=APPROVED' },
       { text: '2 Installations awaiting completion or verification', href: '/applications/gps?filter=ACTION' },
     ]);
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(/online|revenue|ridership|passengers/i);
+    const dashboard = (fixture.nativeElement as HTMLElement).textContent;
+    expect(dashboard).toMatch(/Operators\s*7/);
+    expect(dashboard).toMatch(/Registered jeepneys\s*1/);
+    expect(dashboard).toMatch(/Transit routes\s*2/);
+    expect(dashboard).toMatch(/Online trackers\s*2/);
+    expect(dashboard).toMatch(/Offline trackers\s*1/);
+    expect(dashboard).toMatch(/Current positions\s*2/);
+    expect(dashboard).toMatch(/Off-route vehicles\s*1/);
+    expect(dashboard).toContain('This is not a live feed.');
+    expect(dashboard).not.toMatch(/revenue|ridership|passengers/i);
   });
 
   it('shows a retryable message when counts cannot be loaded', async () => {
     await fixture.whenStable();
+    flushRegistry(); flushTracking();
     http.expectOne('/api/gps-setup-requests').flush({ requests: [] });
     http.expectOne('/api/vehicle-applications').flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pending work could not be loaded.');
+  });
+
+  it('keeps the independent registry visible but masks tracking on service failure or denial', async () => {
+    await fixture.whenStable();
+    http.expectOne('/api/gps-setup-requests').flush({ requests: [] });
+    http.expectOne('/api/vehicle-applications').flush({ applications: [] });
+    flushRegistry();
+    http.expectOne(trackingUrl).flush(null, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toMatch(/Operators\s*7/);
+    expect(host.textContent).toContain('Missing data is not zero.');
+    expect(host.textContent).not.toContain('Online trackers');
+    const button = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('Refresh summary'));
+    button?.click();
+    flushRegistry();
+    http.expectOne(trackingUrl).flush(null, { status:403, statusText:'Forbidden' });
+    await fixture.whenStable();
+    expect(host.textContent).toContain('This session cannot view these counts.');
+    expect(host.textContent).not.toContain('Online trackers');
   });
 });

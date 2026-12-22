@@ -1,0 +1,74 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { gpsRequest } from '../../../testing/application-fixtures';
+import { GpsInventoryPage } from './gps-inventory.page';
+
+describe('GPS inventory', () => {
+  let fixture: ComponentFixture<GpsInventoryPage>;
+  let http: HttpTestingController;
+  const gps = '/api/gps-setup-requests';
+  const vehicles = '/api/admin/tracking/vehicles';
+  const map = (id: string) => '/api/admin/gps-setup-requests/' + id + '/device-mapping';
+  const first = gpsRequest({ id: 'r1', jeepneyId: 'j1', status: 'INSTALLED', verificationStatus: 'VERIFIED' });
+  const second = gpsRequest({ id: 'r2', jeepneyId: 'j2', status: 'PENDING' });
+  const root = () => fixture.nativeElement as HTMLElement;
+  const text = () => root().textContent ?? '';
+  const view = (index = 0) => root().querySelectorAll<HTMLButtonElement>('tbody button')[index].click();
+  const snapshot = (trackers: object[]) => ({ snapshotAt: '2026-12-22T03:00:00Z', schemaVersion: 1, complete: true, vehicles: trackers });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [GpsInventoryPage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(GpsInventoryPage);
+  });
+  afterEach(() => http.verify());
+
+  it('joins the authorized tracker status by jeepney only, and reads mapping lazily', async () => {
+    http.expectOne({ method: 'GET', url: gps }).flush({ requests: [first, second] });
+    http.expectOne({ method: 'GET', url: vehicles }).flush(snapshot([{ jeepneyId: 'j1', plateNo: 'TEST-01', trackerStatus: 'ONLINE' }]));
+    await fixture.whenStable();
+    expect(text()).toContain('TEST-01');
+    expect(text()).toContain('Online');
+    expect(text()).toContain('Not in snapshot');
+    http.expectNone(map('r1'));
+    view();
+    http.expectOne({ method: 'GET', url: map('r1') }).flush({ mapping: { id: 'm1', gpsSetupRequestId: 'r1', jeepneyId: 'j1',
+      gpsDeviceId: 'd1', imei: '860000000000001', serialNumber: 'TEST-S1', traccarUniqueId: 'fixture', mappedAt: '2026-12-21T00:00:00Z' } });
+    await fixture.whenStable();
+    expect(text()).toContain('TEST-S1');
+    expect(text()).toContain('does not confirm the device exists or is online in Traccar');
+    expect(root().querySelector('a[href="/applications/gps/r1"]')).not.toBeNull();
+    http.expectNone(r => r.method !== 'GET');
+  });
+
+  it('shows provider status unavailable on a failed snapshot, preserving the mapping workflow link', async () => {
+    http.expectOne(gps).flush({ requests: [first] });
+    http.expectOne(vehicles).flush({ error: { code: 'FORBIDDEN', message: 'Denied' } }, { status: 403, statusText: 'Forbidden' });
+    await fixture.whenStable();
+    expect(text()).toContain('Vehicle tracker status unavailable');
+    expect(text()).not.toContain('Offline');
+    view();
+    http.expectOne(map('r1')).flush({ mapping: null });
+    await fixture.whenStable();
+    expect(text()).toContain('No device has been mapped for this request');
+    expect(root().querySelector('a[href="/applications/gps/r1"]')).not.toBeNull();
+  });
+
+  it('cancels superseded details and never treats a failed mapping read as unmapped', async () => {
+    http.expectOne(gps).flush({ requests: [first, second] });
+    http.expectOne(vehicles).flush(snapshot([]));
+    await fixture.whenStable();
+    view();
+    const old = http.expectOne(map('r1'));
+    view(1);
+    expect(old.cancelled).toBe(true);
+    http.expectOne(map('r2')).flush({ error: { code: 'NOT_FOUND', message: 'Request not found' } }, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    expect(text()).toContain('Saved mapping unavailable');
+    expect(text()).not.toContain('No device has been mapped');
+    expect(root().querySelector('a[href="/applications/gps/r2"]')).not.toBeNull();
+  });
+});
