@@ -12,9 +12,6 @@ import { toApiProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { safeReturnUrl } from '../../core/auth/return-url';
 
-// Matches Agent A `EmailSchema` / `LoginPasswordSchema` limits.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 @Component({
   selector: 'app-sign-in-page',
   imports: [
@@ -36,8 +33,8 @@ export class SignInPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
-    email: ['', [Validators.required, Validators.maxLength(254), Validators.pattern(EMAIL_PATTERN)]],
-    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
+    email: ['', Validators.required],
+    password: ['', Validators.required],
   });
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -45,6 +42,7 @@ export class SignInPage {
     this.route.snapshot.queryParamMap.get('reason') === 'session-expired';
 
   protected async submit(): Promise<void> {
+    this.form.controls.email.setValue(this.form.controls.email.value.trim());
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.host.nativeElement.querySelector<HTMLInputElement>('input.ng-invalid')?.focus();

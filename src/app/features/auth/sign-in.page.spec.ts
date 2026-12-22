@@ -38,12 +38,18 @@ describe('SignInPage', () => {
     await fixture.whenStable();
   }
 
-  it('does not call the API for invalid input', async () => {
+  it('does not call the API for empty fields', async () => {
     setup();
-    await fill('not-an-email', 'short');
+    await fill(' ', '');
     expect(login).not.toHaveBeenCalled();
-    expect(el().textContent).toContain('Enter a valid email address.');
-    expect(el().textContent).toContain('Passwords are 8 to 128 characters.');
+    expect(el().textContent).toContain('Enter your email address.');
+    expect(el().textContent).toContain('Enter your password.');
+  });
+
+  it('passes nonempty credentials to the API without format or length checks', async () => {
+    setup();
+    await fill('  demo-admin  ', '7');
+    expect(login).toHaveBeenCalledWith('demo-admin', '7');
   });
 
   it('signs in and honours an internal return URL', async () => {
