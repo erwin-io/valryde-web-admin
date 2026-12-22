@@ -16,11 +16,11 @@ describe('NAVIGATION', () => {
     }
   });
 
-  it('exposes no Agent B tracking or out-of-scope modules', () => {
+  it('exposes authorized tracking but no out-of-scope modules', () => {
     const labels = NAVIGATION.map((g) => g.label);
-    expect(labels).not.toContain('Tracking Operations');
+    expect(labels).toContain('Tracking Operations');
     expect(NAVIGATION.flatMap((g) => g.items).map((i) => i.route).join()).not.toMatch(
-      /tracking|booking|payment|revenue|stops/,
+      /booking|payment|revenue|stops/,
     );
   });
 });

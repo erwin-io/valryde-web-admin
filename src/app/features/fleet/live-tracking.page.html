@@ -1,0 +1,29 @@
+<app-page-header title="Live tracking map" description="Authorized fleet tracking across the Philippines." />
+<section aria-label="Tracking filters" class="filters">
+  <label>Plate <input type="search" [value]="plate()" (input)="plate.set($any($event.target).value)" /></label>
+  <label>Operator <select [value]="operator()" (change)="operator.set($any($event.target).value)"><option value="">All operators</option>@for (id of operators(); track id) {<option [value]="id">{{ id }}</option>}</select></label>
+  <label>Direction <select [value]="direction()" (change)="direction.set($any($event.target).value)"><option value="">All directions</option>@for (id of directions(); track id) {<option [value]="id">{{ id }}</option>}</select></label>
+  <label>Tracker status <select [value]="status()" (change)="status.set($any($event.target).value)"><option value="">All statuses</option><option value="ONLINE">Online</option><option value="OFFLINE">Offline</option><option value="UNKNOWN">Unknown</option></select></label>
+</section>
+@switch (state()) {
+  @case ('loading') { <p role="status">Loading authorized tracking snapshot…</p> }
+  @case ('denied') { <p role="alert">Tracking access is unavailable for this session.</p> }
+  @case ('unavailable') { <p role="alert">Tracking is temporarily unavailable. No cached positions are shown.</p> }
+}
+<p>Map legend: <strong>Green: current</strong> · <strong>Amber: last known, not live</strong>.</p>
+@if (mapIssue()) { <p role="status">Basemap unavailable. The fleet list below remains available.</p> }
+<div #map class="map" aria-label="Fleet positions map"></div>
+<section aria-labelledby="fleet-list">
+  <h2 id="fleet-list">Fleet positions</h2>
+  @if (state() === 'ready' && !vehicles().length) { <p>No vehicles match these filters.</p> }
+  <ul class="vehicles">
+    @for (item of vehicles(); track item.row.jeepneyId) {
+      <li><strong>{{ item.row.plateNo }}</strong> · {{ item.row.trackerStatus }}
+        @if (item.position; as fix) {
+          <span>· {{ item.row.locationStatus === 'CURRENT' ? 'Current' : 'Last known (not live)' }}
+            · {{ fix.fixTime | date:'medium' }} · {{ fix.latitude }}, {{ fix.longitude }}</span>
+        } @else { <span>· Position unavailable or expired</span> }
+      </li>
+    }
+  </ul>
+</section>

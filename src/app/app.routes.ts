@@ -20,6 +20,7 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/app-shell').then((m) => m.AppShell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'tracking', title: 'Live tracking · Valryde Admin', loadComponent: () => import('./features/fleet/live-tracking.page').then(m => m.LiveTrackingPage) },
       {
         path: 'dashboard',
         title: 'Dashboard · Valryde Admin',
