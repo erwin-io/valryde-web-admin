@@ -20,6 +20,8 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/app-shell').then((m) => m.AppShell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'tracking/deviations', title: 'Route deviations | Valryde Admin', loadComponent: () => import('./features/deviations/deviation.page').then(m => m.DeviationPage) },
+      { path: 'system/geofences', title: 'Geofences | Valryde Admin', loadComponent: () => import('./features/geofences/geofences.page').then(m => m.GeofencesPage) },
       { path: 'tracking', title: 'Live tracking · Valryde Admin', loadComponent: () => import('./features/fleet/live-tracking.page').then(m => m.LiveTrackingPage) },
       {
         path: 'dashboard',

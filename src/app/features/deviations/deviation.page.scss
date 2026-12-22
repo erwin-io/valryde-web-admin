@@ -1,0 +1,10 @@
+:host { display: block; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-bottom: 1rem; }
+label { display: grid; gap: .3rem; max-width: 100%; }
+input, button { font: inherit; padding: .5rem; max-width: 100%; }
+section { margin-block: 1.5rem; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+td, th { padding: .6rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+caption { text-align: left; padding-block: .5rem; }
+nav { margin-top: 1rem; }

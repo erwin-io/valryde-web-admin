@@ -16,10 +16,10 @@ export interface NavGroup {
  */
 export const NAVIGATION: NavGroup[] = [
   { label: null, items: [{ label: 'Dashboard', icon: 'dashboard', route: '/dashboard' }] },
-  { label: 'Tracking Operations', items: [{ label: 'Live tracking map', icon: 'map', route: '/tracking' }] },
+  { label: 'Tracking Operations', items: [{ label: 'Live tracking map', icon: 'map', route: '/tracking' }, { label: 'Route deviations', icon: 'warning', route: '/tracking/deviations' }] },
   {
     label: 'Transit Network',
-    items: [{ label: 'Routes & directions', icon: 'route', route: '/transit/routes' }],
+    items: [{ label: 'Routes & directions', icon: 'route', route: '/transit/routes' }, { label: 'Geofences', icon: 'fence', route: '/system/geofences' }],
   },
   {
     label: 'Fleet Management',
