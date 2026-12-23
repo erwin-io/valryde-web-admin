@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionToken, OnDestroy, OnInit, ViewChild, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionToken, OnDestroy, ViewChild, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,7 +12,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import * as maplibregl from 'maplibre-gl';
 import { GeoJSONSource, LngLatBounds, Map, MapMouseEvent, Marker, StyleSpecification } from 'maplibre-gl';
-import { filter, finalize, switchMap } from 'rxjs';
+import { Subscription, filter, finalize, switchMap } from 'rxjs';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { HasUnsavedChanges } from '../../shared/forms/unsaved-changes.guard';
@@ -49,12 +50,12 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
 
 @Component({
   selector: 'app-geometry-editor-page',
-  imports: [DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, PageHeader, PageState],
+  imports: [ReactiveFormsModule, DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, PageHeader, PageState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './geometry-editor.page.html',
   styleUrl: './geometry-editor.page.scss',
 })
-export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges {
+export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   private readonly service = inject(TransitService);
   private readonly dialog = inject(MatDialog);
   private readonly progress = inject(MutationProgress);
@@ -63,7 +64,20 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
   private readonly destroyRef = inject(DestroyRef);
   private readonly mapEnabled = inject(GEOMETRY_MAP_ENABLED);
 
-  readonly directionId = input.required<string>();
+  readonly directionId = input('');
+  readonly routeId = input('');
+  protected readonly creating = computed(() => !!this.routeId() && !this.directionId());
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    directionLabel: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
+    originName: ['', [Validators.required, Validators.maxLength(160), Validators.pattern(/\S/)]],
+    destinationName: ['', [Validators.required, Validators.maxLength(160), Validators.pattern(/\S/)]],
+    corridorM: [100, [Validators.required, Validators.min(1), Validators.max(5000), Validators.pattern(/^\d+$/)]],
+  });
+  protected readonly drawing = signal(true);
+  protected readonly coordinateProblem = signal<string | null>(null);
+  private request?: Subscription;
+  private created = false;
+  private mapFallbackTimer?: ReturnType<typeof setTimeout>;
 
   protected readonly state = signal<LoadState>('loading');
   protected readonly problem = signal<ApiProblem | null>(null);
@@ -93,49 +107,71 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
       { label: 'Transit Network' },
       { label: 'Routes & directions', link: '/transit/routes' },
       { label: route?.routeCode ?? 'Route', link: route ? `/transit/routes/${route.id}` : undefined },
-      { label: `${direction?.directionLabel ?? 'Direction'} geometry` },
+      { label: this.creating() ? 'New direction' : `${direction?.directionLabel ?? 'Direction'} geometry` },
     ];
   });
   protected readonly maxPositions = MAX_POSITIONS;
 
   private map: Map | null = null;
+  private mapReady = false;
   private markers: Marker[] = [];
 
   @ViewChild('mapHost')
   set mapHost(host: ElementRef<HTMLDivElement> | undefined) {
-    if (host && !this.map && this.mapEnabled) this.initializeMap(host.nativeElement);
+    if (!host) { this.disposeMap(); return; }
+    if (!this.map && this.mapEnabled) this.initializeMap(host.nativeElement);
   }
 
-  ngOnInit(): void {
-    this.load();
+  constructor() {
+    effect(() => {
+      const routeId = this.routeId(), directionId = this.directionId();
+      untracked(() => {
+        this.created = false;
+        this.form.reset({ directionLabel: '', originName: '', destinationName: '', corridorM: 100 });
+        this.positions.set([]); this.selectedIndex.set(null);
+        this.undoStack.set([]); this.redoStack.set([]);
+        this.load(routeId, directionId);
+      });
+    });
   }
 
   ngOnDestroy(): void {
+    this.disposeMap();
+  }
+
+  private disposeMap(): void {
+    clearTimeout(this.mapFallbackTimer);
     this.markers.forEach((marker) => marker.remove());
+    this.markers = [];
     this.map?.remove();
+    this.map = null; this.mapReady = false;
   }
 
   hasUnsavedChanges(): boolean {
-    return this.dirty();
+    return !this.created && (this.dirty() || (this.creating() && this.form.dirty));
   }
 
-  protected load(): void {
+  protected load(routeId = this.routeId(), directionId = this.directionId()): void {
+    this.request?.unsubscribe();
+    this.route.set(null); this.direction.set(null);
     this.state.set('loading');
     this.problem.set(null);
-    this.service
+    this.request = this.service
       .listRoutes()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (routes) => {
-          const route = routes.find((candidate) => candidate.directions.some((d) => d.id === this.directionId())) ?? null;
-          const direction = route?.directions.find((candidate) => candidate.id === this.directionId()) ?? null;
+          const route = (routeId && !directionId
+            ? routes.find(candidate => candidate.id === routeId)
+            : routes.find(candidate => candidate.directions.some(d => d.id === directionId))) ?? null;
+          const direction = route?.directions.find(candidate => candidate.id === directionId) ?? null;
           this.route.set(route);
           this.direction.set(direction);
           this.positions.set(clonePositions(direction?.geometry.coordinates ?? []));
           this.selectedIndex.set(direction?.geometry.coordinates.length ? 0 : null);
           this.undoStack.set([]);
           this.redoStack.set([]);
-          this.state.set(direction ? 'ready' : 'not-found');
+          this.state.set(route && (this.creating() || direction) ? 'ready' : 'not-found');
           queueMicrotask(() => this.renderMap(true));
         },
         error: (error: unknown) => {
@@ -165,8 +201,37 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
   protected updateSelected(longitudeValue: string, latitudeValue: string): void {
     const index = this.selectedIndex();
     if (index === null) return;
-    this.mutate(movePosition(this.positions(), index, [Number(longitudeValue), Number(latitudeValue)]));
+    const position = this.parseCoordinate(longitudeValue, latitudeValue);
+    if (position) this.mutate(movePosition(this.positions(), index, position));
   }
+
+  protected appendCoordinate(longitude: string, latitude: string): void {
+    const point = this.parseCoordinate(longitude, latitude);
+    if (point) this.addWaypoint(point);
+  }
+
+  private parseCoordinate(longitude: string, latitude: string): Position | null {
+    const lng = Number(longitude), lat = Number(latitude);
+    const valid = longitude.trim() && latitude.trim() && Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90;
+    this.coordinateProblem.set(valid ? null : 'Enter valid longitude (-180 to 180) and latitude (-90 to 90).');
+    return valid ? [lng, lat] : null;
+  }
+
+  protected addWaypoint(point: Position): void {
+    if (this.saving() || this.positions().length >= MAX_POSITIONS) return;
+    this.mutate(appendPosition(this.positions(), point));
+    this.selectedIndex.set(this.positions().length - 1);
+    this.renderMap();
+  }
+
+  protected clear(): void {
+    if (this.saving()) return;
+    this.mutate([]);
+    this.selectedIndex.set(null);
+    this.renderMap();
+  }
+
+  protected fit(): void { this.renderMap(true); }
 
   protected nudgeSelected(longitudeDelta: number, latitudeDelta: number): void {
     const current = this.selectedPosition();
@@ -247,6 +312,7 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
    * captured once; a response only replaces the draft if the draft still equals that snapshot.
    */
   protected save(): void {
+    if (this.creating()) { this.create(); return; }
     const direction = this.direction();
     const route = this.route();
     if (this.saving() || !direction || !route || !this.dirty() || !this.validation().valid) return;
@@ -286,6 +352,42 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
       });
   }
 
+  private create(): void {
+    const route = this.route();
+    if (this.saving() || this.created || this.state() !== 'ready' || !route || route.id !== this.routeId()) return;
+    this.saveProblem.set(null);
+    this.form.markAllAsTouched();
+    if (this.form.invalid || !this.validation().valid) return;
+    const value = this.form.getRawValue();
+    if (route.directions.some(d => d.directionLabel === value.directionLabel.trim())) {
+      this.form.controls.directionLabel.setErrors({ duplicate: true });
+      return;
+    }
+    const input = { directionLabel: value.directionLabel.trim(), originName: value.originName.trim(),
+      destinationName: value.destinationName.trim(), corridorM: value.corridorM, geometry: asLineString(this.positions()) };
+    this.setSaving(true);
+    this.form.disable();
+    this.progress.run(() => this.service.createDirection(route.id, input)).pipe(
+      finalize(() => { if (this.form.disabled) this.form.enable(); this.setSaving(false); }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: () => {
+        this.created = true;
+        this.snackBar.open('Draft direction created.', 'Dismiss', { duration: 5000 });
+        void this.router.navigate(['/transit/routes', route.id]);
+      },
+      error: (error: unknown) => {
+        this.form.enable();
+        const problem = toApiProblem(error);
+        this.saveProblem.set(problem);
+        if (problem.status === 409 && problem.code === 'CONFLICT') {
+          this.form.controls.directionLabel.setErrors({ duplicate: true });
+          this.form.controls.directionLabel.markAsTouched();
+        }
+      },
+    });
+  }
+
   protected close(): void {
     const route = this.route();
     void this.router.navigate(route ? ['/transit/routes', route.id] : ['/transit/routes']);
@@ -322,19 +424,30 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
       maplibregl.setWorkerUrl('/assets/maplibre/maplibre-gl-worker.mjs');
       const map = new maplibregl.Map({
         container,
-        style: EMPTY_MAP_STYLE,
+        style: 'https://tiles.openfreemap.org/styles/liberty',
         center: [123.885, 10.3],
         zoom: 11,
         attributionControl: false,
+        transformRequest: (url) => new URL(url, window.location.href).origin === 'https://tiles.openfreemap.org'
+          ? { url, referrerPolicy: 'no-referrer', credentials: 'same-origin' } : { url },
       });
       this.map = map;
       map.addControl(new maplibregl.NavigationControl(), 'top-right');
-      map.on('load', () => this.renderMap(true));
+      map.addControl(new maplibregl.AttributionControl({ compact: true }));
+      map.on('error', () => {
+        if (this.map === map) this.mapProblem.set('Basemap or map resources unavailable. Verify street alignment before saving; precise coordinates and GeoJSON import remain available.');
+      });
+      map.on('style.load', () => { this.mapReady = true; this.renderMap(true); });
+      map.on('load', () => { this.mapReady = true; clearTimeout(this.mapFallbackTimer); this.renderMap(true); });
+      this.mapFallbackTimer = setTimeout(() => {
+        if (this.map !== map || map.isStyleLoaded()) return;
+        this.mapProblem.set('Basemap unavailable. The blank geometry canvas remains usable; use surveyed coordinates or import and verify street alignment before saving.');
+        this.mapReady = false; map.setStyle(EMPTY_MAP_STYLE);
+      }, 12000);
       map.on('click', (event: MapMouseEvent) => {
-        if (this.positions().length >= MAX_POSITIONS) return;
-        this.mutate(appendPosition(this.positions(), [event.lngLat.lng, event.lngLat.lat]));
-        this.selectedIndex.set(this.positions().length - 1);
-        this.renderMap();
+        if (!this.drawing() || this.saving()) return;
+        const { lng, lat } = event.lngLat.wrap();
+        if (Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90) this.addWaypoint([lng, lat]);
       });
     } catch {
       this.mapProblem.set('The interactive map could not start. Coordinate controls and GeoJSON import remain available.');
@@ -343,7 +456,7 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
 
   private renderMap(fit = false): void {
     const map = this.map;
-    if (!map?.isStyleLoaded()) return;
+    if (!map || !this.mapReady) return;
     const official = asLineString(this.direction()?.geometry.coordinates ?? []);
     const draft = asLineString(this.positions());
     this.setLine('official-line', official, '#59636d', 6, 0.45);
@@ -370,15 +483,21 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
   }
 
   private renderMarkers(): void {
-    if (!this.map?.isStyleLoaded()) return;
+    if (!this.map || !this.mapReady) return;
     this.markers.forEach((marker) => marker.remove());
     this.markers = this.positions().map((position, index) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = `geometry-vertex${index === this.selectedIndex() ? ' selected' : ''}${index === 0 ? ' origin' : ''}${index === this.positions().length - 1 ? ' destination' : ''}`;
-      const endpoint = index === 0 ? ` Origin: ${this.direction()?.originName ?? ''}.` : index === this.positions().length - 1 ? ` Destination: ${this.direction()?.destinationName ?? ''}.` : '';
+      button.className = `geometry-vertex${index === this.selectedIndex() ? ' selected' : ''}${index === 0 ? ' origin' : ''}${this.positions().length > 1 && index === this.positions().length - 1 ? ' destination' : ''}`;
+      const endpoint = index === 0 ? ` Origin: ${this.direction()?.originName ?? this.form.controls.originName.value}.` : index === this.positions().length - 1 ? ` Destination: ${this.direction()?.destinationName ?? this.form.controls.destinationName.value}.` : '';
       button.setAttribute('aria-label', `Vertex ${index + 1}.${endpoint}`);
-      button.title = `Vertex ${index + 1}${endpoint}`;
+      button.title = `Waypoint ${index + 1}${endpoint}`;
+      if (this.positions().length <= 99) {
+        button.textContent = String(index + 1);
+        button.style.fontSize = '9px';
+        button.style.fontWeight = '600';
+        button.style.lineHeight = '1';
+      }
       button.addEventListener('click', (event) => {
         event.stopPropagation();
         this.select(index);

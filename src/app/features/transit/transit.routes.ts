@@ -19,7 +19,7 @@ export const TRANSIT_ROUTES: Routes = [
     path: 'routes/:routeId/directions/new',
     title: 'New direction · Valryde Admin',
     canDeactivate: [unsavedChangesGuard],
-    loadComponent: () => import('./direction-create.page').then(m => m.DirectionCreatePage),
+    loadComponent: () => import('./geometry-editor.page').then(m => m.GeometryEditorPage),
   },
   {
     path: 'routes/:routeId',

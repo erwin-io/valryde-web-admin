@@ -65,3 +65,11 @@ Agent B consumes canonical route direction/corridor data for tracking compliance
 - Approved external basemap style URL, tile-provider privacy terms, hosting CSP and attribution.
 - Tech Lead acceptance of the generic active-route warning while G11 remains open.
 - Separate corridor persistence, direction-creation, and assignment-impact product decisions.
+
+## 2026-12-23: approved map-first direction creation
+
+The New direction action now opens the same full-page route map workspace used for existing route geometry. The sidebar collects origin, destination, direction label and corridor; ordered clicks or imported coordinates create the preview. New direction creation still submits the existing POST with exactly those fields and a LineString, and remains Draft. Existing route geometry saves still obtain current server assignment-impact counts and confirmation before the geometry-only PATCH.
+
+The existing approved OpenFreeMap Liberty style (also used by live tracking and geofences) replaces the historical blank canvas, with the same no-referrer request and attribution policy. If the style cannot load the editor exposes the failure and retains manual coordinate/import fallback. Waypoints connect manually; this is not a road-routing or road-snapping service. Advanced GeoJSON import is optional. Historical E8-02 evidence below remains specific to its earlier blank-canvas baseline.
+
+Verification on an isolated exact baseline: 291/291 Angular tests, production build, lint and typecheck; actual Chromium fixture exercised route-detail navigation, map clicks, undo/redo, draft POST, impact confirmation, geometry-only PATCH, and 390px mobile validation with 16px field gaps. The browser fixture used synthetic local data and map style; it did not modify hosted records or prove upstream real tile delivery.

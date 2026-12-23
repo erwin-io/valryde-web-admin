@@ -130,7 +130,7 @@ describe('GeometryEditorPage', () => {
     page().selectedIndex.set(1);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    const coordinates = Array.from(root.querySelectorAll<HTMLInputElement>('mat-form-field input[matinput][type="number"]'));
+    const coordinates = Array.from(root.querySelectorAll<HTMLInputElement>('fieldset mat-form-field input[matinput][type="number"]'));
     expect(coordinates).toHaveLength(2);
     expect(coordinates[0].closest('mat-form-field')?.textContent).toContain('Longitude');
     expect(coordinates[1].closest('mat-form-field')?.textContent).toContain('Latitude');
@@ -274,13 +274,12 @@ describe('GeometryEditorPage', () => {
   });
 
   describe('E8-02 canvas clarity', () => {
-    it('labels the surface as a geometry canvas without road or geographic context', () => {
+    it('labels manual waypoint behavior accurately rather than claiming road snapping', () => {
       const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('.canvas-notice')?.textContent).toContain('Geometry canvas only');
-      expect(el.querySelector('.canvas-notice')?.textContent).toContain('cannot be aligned to streets visually');
-      expect(el.querySelector('.map')?.getAttribute('aria-label')).toContain('without road or geographic context');
+      expect(el.querySelector('#canvas-notice-title')?.textContent).toContain('not automatically road-snapped');
+      expect(el.querySelector('.map')?.getAttribute('aria-label')).toContain('append ordered waypoints');
       expect(el.querySelector('input[type="file"]')).not.toBeNull();
-      expect(el.querySelectorAll('input[type="number"]').length).toBe(2);
+      expect(el.querySelectorAll('fieldset input[type="number"]').length).toBe(2);
     });
   });
 });

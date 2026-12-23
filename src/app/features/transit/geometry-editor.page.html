@@ -1,55 +1,50 @@
 <app-page-header
-  [title]="direction() ? direction()!.directionLabel + ' route line' : 'Route line editor'"
-  description="Edit the canonical GeoJSON LineString for one direction on a blank geometry canvas. Coordinates use longitude first, then latitude."
+  [title]="creating() ? 'New direction' : direction() ? direction()!.directionLabel + ' route line' : 'Route line editor'"
+  [description]="creating() ? 'Set direction details and trace its route on the map. New directions start as Draft.' : 'Edit the canonical route line; review assignment impact before saving.'"
   [breadcrumbs]="breadcrumbs()"
 >
   @if (state() === 'ready') {
     <button mat-button type="button" (click)="close()">Close</button>
-    <button mat-flat-button type="button" [disabled]="saving() || !dirty() || !validation().valid" (click)="save()">
-      {{ saving() ? 'Saving…' : 'Save route line' }}
+    <button mat-flat-button type="button" [disabled]="saving() || (!creating() && (!dirty() || !validation().valid))" (click)="save()">
+      {{ saving() ? 'Saving…' : creating() ? 'Create direction' : 'Save route line' }}
     </button>
   }
 </app-page-header>
 
 @switch (state()) {
-  @case ('loading') { <app-page-state kind="loading" title="Loading route line…" /> }
+  @case ('loading') { <app-page-state kind="loading" [title]="creating() ? 'Loading route…' : 'Loading route line…'" /> }
   @case ('denied') { <app-page-state kind="denied" [problem]="problem()" /> }
-  @case ('error') { <app-page-state kind="error" title="The route line could not be loaded" [problem]="problem()" (retry)="load()" /> }
-  @case ('not-found') { <app-page-state kind="not-found" message="No direction with this identifier exists." /> }
+  @case ('error') { <app-page-state kind="error" [title]="creating() ? 'Route could not be loaded' : 'The route line could not be loaded'" [problem]="problem()" (retry)="load()" /> }
+  @case ('not-found') { <app-page-state kind="not-found" [message]="creating() ? 'No route with this identifier exists.' : 'No direction with this identifier exists.'" /> }
   @default {
     @if (route(); as r) {
       <div class="editor-layout">
         <section class="panel map-panel" aria-labelledby="map-title">
           <div class="section-heading map-heading">
             <div>
-              <h2 id="map-title">{{ r.routeCode }} · {{ direction()!.originName }} → {{ direction()!.destinationName }}</h2>
-              <p>Gray is the currently saved line. {{ dirty() ? 'The colored draft has unsaved changes.' : 'The draft matches the saved line.' }}</p>
+              <h2 id="map-title">{{ r.routeCode }} · {{ creating() ? 'Trace route' : direction()?.directionLabel }}</h2>
+              <p>{{ creating() ? 'Click the origin, intermediate waypoints, and then destination.' : 'Gray shows the saved line; the colored path is your draft.' }}</p>
             </div>
             <div class="history-actions">
               <button mat-icon-button type="button" aria-label="Undo geometry change" [disabled]="saving() || undoStack().length === 0" (click)="undo()"><mat-icon>undo</mat-icon></button>
               <button mat-icon-button type="button" aria-label="Redo geometry change" [disabled]="saving() || redoStack().length === 0" (click)="redo()"><mat-icon>redo</mat-icon></button>
-              <button mat-button type="button" [disabled]="saving() || !dirty()" (click)="reset()">Reset</button>
+              <button mat-button type="button" [disabled]="saving() || positions().length === 0" (click)="clear()">Clear</button>
+              @if (!creating()) { <button mat-button type="button" [disabled]="saving() || !dirty()" (click)="reset()">Reset</button> }
             </div>
           </div>
-          <aside class="contract-gate canvas-notice" aria-labelledby="canvas-notice-title">
-            <mat-icon aria-hidden="true">grid_off</mat-icon>
-            <div>
-              <h3 id="canvas-notice-title">Geometry canvas only — no map background</h3>
-              <p>
-                This surface shows only the saved line, your draft and its vertices on a blank background. It has no
-                roads, labels, buildings or terrain, so vertices cannot be aligned to streets visually here. Use
-                surveyed coordinates (the coordinate fields or a GeoJSON import) for accurate placement. A basemap will
-                only be added after an approved tile provider, privacy, CSP and attribution policy.
-              </p>
-            </div>
-          </aside>
+          <div class="map-tools" role="group" aria-label="Map editing tools">
+            <button mat-stroked-button type="button" [disabled]="saving()" [attr.aria-pressed]="drawing()" (click)="drawing.set(true)"><mat-icon>add_location</mat-icon> Add waypoints</button>
+            <button mat-stroked-button type="button" [disabled]="saving()" [attr.aria-pressed]="!drawing()" (click)="drawing.set(false)"><mat-icon>pan_tool</mat-icon> Explore map</button>
+            <button mat-button type="button" [disabled]="!positions().length" (click)="fit()"><mat-icon>center_focus_strong</mat-icon> Fit route</button>
+          </div>
+          <p class="map-note" id="canvas-notice-title">Waypoints connect manually in order, not automatically road-snapped. Add points along the actual streets and turns, or import vetted road-following GeoJSON.</p>
           <div
             #mapHost
             class="map"
-            [class.locked]="saving()"
+            [class.locked]="saving()" [class.drawing]="drawing()"
             role="application"
             aria-describedby="canvas-notice-title"
-            aria-label="Geometry editing canvas without road or geographic context. Click to append a vertex; drag a vertex to move it."
+            aria-label="Interactive route map. In Add waypoints mode click to append ordered waypoints. Drag a waypoint to move it."
           ></div>
           @if (saving()) {
             <p class="map-note" role="status">Saving… editing is paused until the save finishes.</p>
@@ -58,9 +53,32 @@
         </section>
 
         <aside class="panel controls" aria-labelledby="controls-title">
-          <h2 id="controls-title">Vertices</h2>
+          @if (creating()) {
+            <section aria-labelledby="direction-details-title">
+              <h2 id="direction-details-title">Direction details</h2>
+              <p class="field-help">Route {{ r.routeCode }} · {{ r.publicName }}. New directions are Draft.</p>
+              <form class="direction-fields" [formGroup]="form" (ngSubmit)="save()" novalidate>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Origin</mat-label><input matInput formControlName="originName" maxlength="160" required />
+                  @if (form.controls.originName.invalid) { <mat-error>Enter an origin up to 160 characters.</mat-error> }
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Destination</mat-label><input matInput formControlName="destinationName" maxlength="160" required />
+                  @if (form.controls.destinationName.invalid) { <mat-error>Enter a destination up to 160 characters.</mat-error> }
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction name</mat-label><input matInput formControlName="directionLabel" maxlength="120" required />
+                  @if (form.controls.directionLabel.hasError('duplicate')) { <mat-error>Another direction on this route already uses this name.</mat-error> }
+                  @else if (form.controls.directionLabel.invalid) { <mat-error>Enter a direction name up to 120 characters.</mat-error> }
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Route corridor (metres)</mat-label><input matInput type="number" formControlName="corridorM" min="1" max="5000" step="1" required />
+                  <mat-hint>Allowed distance from route line.</mat-hint>
+                  @if (form.controls.corridorM.invalid) { <mat-error>Enter a whole number from 1 to 5,000 metres.</mat-error> }
+                </mat-form-field>
+              </form>
+            </section>
+          }
+          <h2 id="controls-title">Waypoints</h2>
           <p class="vertex-count">{{ positions().length | number }} / {{ maxPositions | number }}</p>
 
+          <p class="field-help">{{ positions().length ? 'Selected waypoint ' + ((selectedIndex() ?? 0) + 1) + ' of ' + positions().length : 'No waypoints yet' }}</p>
           <div class="toolbar">
             <button mat-stroked-button type="button" [disabled]="selectedIndex() === null || selectedIndex() === 0" (click)="selectPrevious()"><mat-icon>chevron_left</mat-icon> Previous</button>
             <button mat-stroked-button type="button" [disabled]="selectedIndex() === null || selectedIndex() === positions().length - 1" (click)="selectNext()">Next <mat-icon>chevron_right</mat-icon></button>
@@ -87,14 +105,23 @@
               <button mat-button type="button" class="remove" [disabled]="saving()" (click)="removeSelected()"><mat-icon>delete</mat-icon> Remove selected vertex</button>
             </fieldset>
           } @else {
-            <p class="unavailable">Click the map to add the first vertex or import a LineString.</p>
+            <p class="unavailable">Click the map to add the origin waypoint, then add the remaining route points.</p>
           }
 
+          <details class="advanced">
+            <summary>Advanced coordinates and GeoJSON import</summary>
+            <div class="direction-fields">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add longitude</mat-label><input matInput #newLongitude type="number" step="0.000001" [disabled]="saving()" /></mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add latitude</mat-label><input matInput #newLatitude type="number" step="0.000001" [disabled]="saving()" /></mat-form-field>
+              <button mat-stroked-button type="button" [disabled]="saving() || positions().length >= maxPositions" (click)="appendCoordinate(newLongitude.value, newLatitude.value)">Add coordinate waypoint</button>
+              @if (coordinateProblem()) { <p class="field-error" role="alert">{{ coordinateProblem() }}</p> }
+            </div>
           <label for="geometry-import">Import GeoJSON LineString</label>
           <input class="file-input" id="geometry-import" type="file" accept=".geojson,.json,application/geo+json,application/json"
             aria-describedby="geometry-import-help" [disabled]="saving()" (change)="importFile($event)" />
           <p class="field-help" id="geometry-import-help">One LineString only, at most 1 MiB. FeatureCollections and polygons are rejected.</p>
           @if (importProblem()) { <p class="field-error" role="alert">{{ importProblem() }}</p> }
+          </details>
 
           @if (!validation().valid) {
             <div class="validation" role="alert">
@@ -104,11 +131,11 @@
           }
           @if (saveProblem(); as error) {
             <div class="inline-alert" role="alert">
-              The route line was not saved. {{ error.message }}
+              {{ creating() ? 'Direction not created.' : 'The route line was not saved.' }} {{ error.message }}
               @if (error.requestId) { (Request ID: <code>{{ error.requestId }}</code>) }
             </div>
           }
-          <p class="preview-note"><mat-icon aria-hidden="true">info</mat-icon> Undo and redo apply only to this unsaved draft. Corridor width, assignment impact, stops, and geofences are not changed here.</p>
+          <p class="preview-note"><mat-icon aria-hidden="true">info</mat-icon> Undo and redo apply only to this unsaved draft. {{ creating() ? 'Review the route before creating the draft direction.' : 'Corridor width, stops, and geofences are not changed here.' }}</p>
         </aside>
       </div>
     }

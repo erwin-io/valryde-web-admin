@@ -32,7 +32,6 @@ import { StatusBadge } from '../../shared/ui/status-badge';
 import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { RouteFormPage } from './route-form.page';
-import { DirectionCreatePage } from './direction-create.page';
 import { DirectionFormPage } from './direction-form.page';
 import { useDialog } from './transit-dialog';
 import { AdminTransitRoute, RECORD_STATUS, RECORD_STATUSES, RecordStatus, RouteDirection } from './transit.models';
@@ -92,12 +91,6 @@ export class RouteDetailPage implements OnInit {
   protected editRoute(event: MouseEvent): void {
     if (!useDialog(event)) return;
     this.dialog.open(RouteFormPage, { data: { routeId: this.routeId() }, width: '680px', maxWidth: '96vw', disableClose: true, closeOnNavigation: false })
-      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(saved => { if (saved === true) this.load(true); });
-  }
-
-  protected newDirection(event: MouseEvent): void {
-    if (!useDialog(event)) return;
-    this.dialog.open(DirectionCreatePage, { data: { routeId: this.routeId() }, width: '720px', maxWidth: '96vw', disableClose: true, closeOnNavigation: false })
       .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(saved => { if (saved === true) this.load(true); });
   }
 

@@ -169,13 +169,13 @@ describe('transit route pages', () => {
       expect((f.nativeElement as HTMLElement).querySelector('app-filter-panel mat-chip')?.textContent).toContain('Active');
     });
 
-    it('opens route editing and both direction actions in dialogs with their canonical identifiers', async () => {
+    it('opens metadata edit dialogs and links New direction to a dedicated route workspace', async () => {
       const f = detail(r10.id);
       await flush(f, { routes: [r10] });
       const page = f.nativeElement as HTMLElement;
+      expect(page.querySelector(`a[href="/transit/routes/${r10.id}/directions/new"]`)?.textContent).toContain('New direction');
       for (const [href, selector, inputName, expected] of [
         [`/transit/routes/${r10.id}/edit`, 'app-route-form-page', 'routeCode', r10.routeCode],
-        [`/transit/routes/${r10.id}/directions/new`, 'app-direction-create-page', 'directionLabel', ''],
         [`/transit/directions/${direction().id}/edit`, 'app-direction-form-page', 'directionLabel', direction().directionLabel],
       ]) {
         page.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)!.click();
