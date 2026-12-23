@@ -112,6 +112,22 @@ describe('AdminProfileDialog', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('rejects seven characters and accepts an eight-character new password', async () => {
+    changePassword.mockResolvedValue(undefined);
+    button('Change password').click();
+    fixture.detectChanges();
+    fill('input[formControlName="current"]', 'current-password');
+    fill('input[formControlName="next"]', '1234567');
+    fill('input[formControlName="confirm"]', '1234567');
+    await submit();
+    expect(changePassword).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Use 8–128 characters.');
+    fill('input[formControlName="next"]', '12345678');
+    fill('input[formControlName="confirm"]', '12345678');
+    await submit();
+    expect(changePassword).toHaveBeenCalledWith('current-password', '12345678');
+  });
+
   it('closes and returns to sign-in after successful password change', async () => {
     changePassword.mockResolvedValue(undefined);
     button('Change password').click();

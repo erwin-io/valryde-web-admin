@@ -41,7 +41,7 @@ export class AdminProfileDialog {
   protected readonly name = this.fb.control('', [Validators.required, Validators.maxLength(120)]);
   protected readonly passwords = this.fb.group({
     current: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
-    next: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
+    next: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
     confirm: ['', Validators.required],
   });
 

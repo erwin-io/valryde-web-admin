@@ -22,8 +22,8 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>New password</mat-label>
         <input matInput type="password" formControlName="next" autocomplete="new-password" required />
-        <mat-hint>12–128 characters</mat-hint>
-        <mat-error>{{ passwordError(passwords.controls.next, 'new password', 12) }}</mat-error>
+        <mat-hint>8–128 characters</mat-hint>
+        <mat-error>{{ passwordError(passwords.controls.next, 'new password', 8) }}</mat-error>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Confirm new password</mat-label>
