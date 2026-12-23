@@ -1,3 +1,8 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTableModule } from '@angular/material/table';
 import { FilterPanel } from '../../shared/ui/filter-panel';
@@ -32,12 +37,12 @@ type MappingView =
 
 @Component({
   selector: 'app-gps-inventory-page',
-  imports: [FilterPanel, MatButtonModule, MatTableModule, PageHeader, RouterLink],
+  imports: [FilterPanel, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatPaginatorModule, MatTableModule, TableEmpty, TableFrame, PageHeader, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="GPS device inventory" description="VALRYDE installation records, saved device mappings and separate vehicle tracker status." />
     <p>This is not a Traccar device directory. It cannot show unregistered provider devices, carrier or hardware diagnostics, or verify a physical GPS fix.</p>
-    <button type="button" (click)="reload()" [disabled]="loadingRequests() || loadingTracking()">Refresh inventory</button>
+    <button mat-stroked-button type="button" (click)="reload()" [disabled]="loadingRequests() || loadingTracking()">Refresh inventory</button>
     <p role="status">
       @if (loadingRequests()) { Loading installations… }
       @if (loadingTracking()) { Loading vehicle tracker status… }
@@ -46,24 +51,20 @@ type MappingView =
     @if (trackingError()) { <p role="alert">Vehicle tracker status unavailable: {{ trackingError() }}</p> }
     @if (tracking(); as snapshot) { <p>Vehicle status snapshot: <time [attr.datetime]="snapshot.snapshotAt">{{ snapshot.snapshotAt }}</time></p> }
     <p>Device mapping is checked when you open a record. Tracker status belongs to the vehicle snapshot, not to the device serial number.</p>
-    @if (!loadingRequests() && !requestError() && !requests().length) { <p>No GPS installations found.</p> }
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Search vehicle or request</mat-label>
+      <input matInput type="search" [value]="query()" (input)="setQuery($any($event.target).value)" />
+    </mat-form-field>
     <app-filter-panel [activeFilters]="activeFilters()" (clear)="clearFilters()">
-      <div class="controls">
-        <label>Search vehicle or request
-          <input type="search" [value]="query()" (input)="setQuery($any($event.target).value)" />
-        </label>
-        <label>Installation status
-          <select [value]="installation()" (change)="setInstallation($any($event.target).value)">
-            <option value="">All statuses</option>
-            @for (status of installOptions; track status) { <option [value]="status">{{ setupStatus[status].label }}</option> }
-          </select>
-        </label>
-      </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Installation status</mat-label>
+        <mat-select [value]="installation()" (selectionChange)="setInstallation($event.value)">
+          <mat-option value="">All statuses</mat-option>
+          @for (status of installOptions; track status) { <mat-option [value]="status">{{ setupStatus[status].label }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
     </app-filter-panel>
-    @if (!loadingRequests() && !requestError() && requests().length && !filteredRows().length) {
-      <p role="status">No installations match these filters.</p>
-    }
-    @if (visibleRows().length) {
+    <app-table-frame>
       <div class="inventory-scroll" role="region" aria-label="GPS installations" tabindex="0">
         <table mat-table [dataSource]="visibleRows()" aria-label="VALRYDE GPS installations">
           <ng-container matColumnDef="vehicle">
@@ -90,12 +91,19 @@ type MappingView =
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr *matNoDataRow>
+            <td [attr.colspan]="columns.length">
+              @if (!loadingRequests() && !requestError()) {
+                <app-table-empty [filtered]="!!query().trim() || !!installation()"
+                  [message]="requests().length ? 'No installations match these filters.' : 'No GPS installations found.'" />
+              }
+            </td>
+          </tr>
         </table>
       </div>
-      <p>Page {{ currentPage() + 1 }} of {{ pageCount() }}</p>
-      <button type="button" [disabled]="currentPage() === 0" (click)="page(-1)">Previous page</button>
-      <button type="button" [disabled]="currentPage() + 1 >= pageCount()" (click)="page(1)">Next page</button>
-    }
+      <mat-paginator [length]="filteredRows().length" [pageIndex]="currentPage()" [pageSize]="pageSize"
+        [hidePageSize]="true" (page)="setPage($event.pageIndex)" aria-label="Select page of GPS inventory" />
+    </app-table-frame>
     @if (selected(); as row) {
       <section aria-labelledby="mapping-title">
         <h2 id="mapping-title">Mapping for {{ label(row.jeepneyId) }}</h2>
@@ -104,7 +112,7 @@ type MappingView =
           @switch (state.kind) {
             @case ('loading') { <p role="status">Loading saved mapping…</p> }
             @case ('unmapped') { <p>No device has been mapped for this request.</p> }
-            @case ('error') { <p role="alert">Saved mapping unavailable: {{ state.message }}</p><button type="button" (click)="inspect(row)">Retry mapping</button> }
+            @case ('error') { <p role="alert">Saved mapping unavailable: {{ state.message }}</p><button mat-stroked-button type="button" (click)="inspect(row)">Retry mapping</button> }
             @case ('mapped') {
               <dl>
                 <dt>VALRYDE device ID</dt><dd>{{ state.entry.gpsDeviceId }}</dd>
@@ -118,7 +126,7 @@ type MappingView =
           }
         }
         <a [routerLink]="['/applications/gps', row.id]">Open installation and mapping workflow</a>
-        <button type="button" (click)="close()">Close mapping</button>
+        <button mat-stroked-button type="button" (click)="close()">Close mapping</button>
       </section>
     }
   `,
@@ -134,7 +142,7 @@ export class GpsInventoryPage {
   private readonly destroy = inject(DestroyRef);
   private readonly app = inject(ApplicationsService);
   private mappingRequest?: Subscription;
-  private readonly pageSize = 25;
+  protected readonly pageSize = 25;
 
   protected readonly setupStatus = SETUP_STATUS;
   protected readonly verificationStatus = VERIFICATION_STATUS;
@@ -202,9 +210,9 @@ export class GpsInventoryPage {
     return 'Unknown';
   }
 
-  protected page(direction: number): void {
+  protected setPage(pageIndex: number): void {
     this.close();
-    this.currentPage.update(index => Math.min(this.pageCount() - 1, Math.max(0, index + direction)));
+    this.currentPage.set(Math.min(this.pageCount() - 1, Math.max(0, pageIndex)));
   }
 
   protected inspect(row: GpsSetupRequest): void {

@@ -126,6 +126,22 @@ describe('GeometryEditorPage', () => {
     expect(page().dirty()).toBe(true);
   });
 
+  it('uses labelled Material coordinate inputs and preserves longitude-first editing with a labelled file chooser', async () => {
+    page().selectedIndex.set(1);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const coordinates = Array.from(root.querySelectorAll<HTMLInputElement>('mat-form-field input[matinput][type="number"]'));
+    expect(coordinates).toHaveLength(2);
+    expect(coordinates[0].closest('mat-form-field')?.textContent).toContain('Longitude');
+    expect(coordinates[1].closest('mat-form-field')?.textContent).toContain('Latitude');
+    coordinates[0].value = '123.8'; coordinates[1].value = '10.2';
+    Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.includes('Apply coordinates'))!.click();
+    expect(page().positions()[1]).toEqual([123.8, 10.2]);
+    expect(page().dirty()).toBe(true);
+    expect(root.querySelector('label[for="geometry-import"]')?.textContent).toContain('Import GeoJSON LineString');
+    expect(root.querySelector('input[type="file"]')?.getAttribute('aria-describedby')).toBe('geometry-import-help');
+  });
+
   it('disables validity after removing below two points and can undo the removal', () => {
     page().selectedIndex.set(2);
     page().removeSelected();

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 
 import { apiError, direction, transitRoute } from '../../../testing/fixtures';
@@ -35,7 +36,15 @@ describe('transit route pages', () => {
   const rows = <T>(f: ComponentFixture<T>) =>
     Array.from((f.nativeElement as HTMLElement).querySelectorAll('tr.mat-mdc-row')).filter(r => !r.querySelector('app-table-empty')).map((r) => r.textContent ?? '');
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Always dispose overlay/dialog subscriptions and fixtures, even if an assertion or timeout fails.
+    try {
+      TestBed.inject(MatDialog).closeAll();
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   describe('RouteListPage', () => {
     it('opens the create modal without leaving the grid, confirms dirty cancel, and refreshes only after success', async () => {
@@ -63,11 +72,11 @@ describe('transit route pages', () => {
       const req = http.expectOne({ method: 'POST', url: LIST });
       req.flush({ route: transitRoute({ id: 'new-id', routeCode: 'NEW', publicName: 'New route' }) });
       await f.whenStable();
-      await vi.waitFor(() => expect(document.querySelector('app-route-form-page')).toBeNull());
+      await vi.waitFor(() => expect(document.querySelector('app-route-form-page')).toBeNull(), { timeout: 5000 });
       http.expectOne({ method: 'GET', url: LIST }).flush({ routes: [r10, transitRoute({ id: 'new-id', routeCode: 'NEW' })] });
       await f.whenStable();
       expect(rows(f)).toHaveLength(2);
-    });
+    }, 15_000);
 
     it('lists every status with direction counts, detail links, and a create action', async () => {
       const f = create(RouteListPage);

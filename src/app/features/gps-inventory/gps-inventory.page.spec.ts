@@ -1,3 +1,5 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -80,10 +82,9 @@ describe('GPS inventory', () => {
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
     toggle?.click();
     await fixture.whenStable();
-    const select = root().querySelector<HTMLSelectElement>('app-filter-panel select');
-    if (!select) throw new Error('Missing installation filter');
-    select.value = 'INSTALLED';
-    select.dispatchEvent(new Event('change'));
+    const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness);
+    await select.open();
+    await select.clickOptions({ text: 'Installed' });
     await fixture.whenStable();
     expect(root().querySelectorAll('tr[mat-row]').length).toBe(1);
     expect(root().querySelectorAll('tr[mat-header-row] th').length).toBe(5);
@@ -92,5 +93,17 @@ describe('GPS inventory', () => {
     await fixture.whenStable();
     expect(root().querySelectorAll('tr[mat-row]').length).toBe(1);
     http.expectNone(r => r.method !== 'GET' || r.url.includes('device-mapping'));
+  });
+
+  it('shows search and column headers on a genuinely empty ready inventory', async () => {
+    http.expectOne(gps).flush({ requests: [] });
+    http.expectOne(vehicles).flush(snapshot([]));
+    await fixture.whenStable();
+    expect(root().querySelectorAll('tr[mat-header-row] th')).toHaveLength(5);
+    expect(root().querySelector('app-table-empty')?.textContent).toContain('No GPS installations found.');
+    const search = root().querySelector('input[type=search]');
+    expect(search).not.toBeNull();
+    expect(search?.closest('app-filter-panel')).toBeNull();
+    expect(root().querySelector('app-filter-panel button')?.getAttribute('aria-expanded')).toBe('false');
   });
 });

@@ -33,8 +33,8 @@ describe('authInterceptor', () => {
   afterEach(() => http.verify());
 
   it('adds the bearer token to protected API calls only', () => {
-    void firstValueFrom(client.get('/api/admin/users/'));
-    expect(http.expectOne('/api/admin/users/').request.headers.get('Authorization')).toBe(
+    void firstValueFrom(client.get('/api/admin/users'));
+    expect(http.expectOne('/api/admin/users').request.headers.get('Authorization')).toBe(
       'Bearer access-token-1',
     );
     void firstValueFrom(client.get('https://tiles.example.test/style.json'));
@@ -42,10 +42,10 @@ describe('authInterceptor', () => {
   });
 
   it('refreshes once on 401 and retries with the new token', async () => {
-    const result = firstValueFrom(client.get<{ ok: boolean }>('/api/admin/users/'));
-    http.expectOne('/api/admin/users/').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const result = firstValueFrom(client.get<{ ok: boolean }>('/api/admin/users'));
+    http.expectOne('/api/admin/users').flush(null, { status: 401, statusText: 'Unauthorized' });
     http.expectOne('/api/auth/refresh').flush(tokens(undefined, '2'));
-    const retry = http.expectOne('/api/admin/users/');
+    const retry = http.expectOne('/api/admin/users');
     expect(retry.request.headers.get('Authorization')).toBe('Bearer access-token-2');
     retry.flush({ ok: true });
     await expect(result).resolves.toEqual({ ok: true });
@@ -53,8 +53,8 @@ describe('authInterceptor', () => {
 
   it('clears the session and returns to sign-in when refresh fails', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const result = firstValueFrom(client.get('/api/admin/users/'));
-    http.expectOne('/api/admin/users/').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const result = firstValueFrom(client.get('/api/admin/users'));
+    http.expectOne('/api/admin/users').flush(null, { status: 401, statusText: 'Unauthorized' });
     http.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
     await expect(result).rejects.toMatchObject({ status: 401 });
     expect(auth.user()).toBeNull();
@@ -63,8 +63,8 @@ describe('authInterceptor', () => {
   });
 
   it('passes 403 through without refreshing', async () => {
-    const result = firstValueFrom(client.get('/api/admin/users/'));
-    http.expectOne('/api/admin/users/').flush(null, { status: 403, statusText: 'Forbidden' });
+    const result = firstValueFrom(client.get('/api/admin/users'));
+    http.expectOne('/api/admin/users').flush(null, { status: 403, statusText: 'Forbidden' });
     await expect(result).rejects.toMatchObject({ status: 403 });
     http.expectNone('/api/auth/refresh');
     expect(auth.user()).not.toBeNull();

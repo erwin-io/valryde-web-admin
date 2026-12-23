@@ -199,6 +199,6 @@ describe('G1 business directories', () => {
     await fixture.whenStable();
     expect(el().textContent).toContain('Operators could not be loaded');
     expect(el().textContent).toContain('req-g1');
-    http.expectNone('/api/admin/users/');
+    http.expectNone('/api/admin/users');
   });
 });

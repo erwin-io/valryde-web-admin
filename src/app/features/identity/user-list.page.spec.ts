@@ -62,7 +62,7 @@ describe('UserListPage', () => {
   async function load(users = [me, operator]) {
     await fixture.whenStable();
     expect(text()).toContain('Loading user accounts');
-    http.expectOne('/api/admin/users/').flush({ users });
+    http.expectOne('/api/admin/users').flush({ users });
     await fixture.whenStable();
   }
 
@@ -97,7 +97,7 @@ describe('UserListPage', () => {
   it('shows a retryable error with the request ID', async () => {
     await fixture.whenStable();
     http
-      .expectOne('/api/admin/users/')
+      .expectOne('/api/admin/users')
       .flush(apiError('INTERNAL_ERROR', 'An unexpected error occurred', 'req-42'), {
         status: 500,
         statusText: 'Server Error',
@@ -107,7 +107,7 @@ describe('UserListPage', () => {
     expect(text()).toContain('req-42');
     el().querySelector<HTMLButtonElement>('app-page-state button')?.click();
     await fixture.whenStable();
-    http.expectOne('/api/admin/users/').flush({ users: [operator] });
+    http.expectOne('/api/admin/users').flush({ users: [operator] });
     await fixture.whenStable();
     expect(el().querySelectorAll('tr.mat-mdc-row').length).toBe(1);
   });
@@ -115,7 +115,7 @@ describe('UserListPage', () => {
   it('shows permission denied on 403', async () => {
     await fixture.whenStable();
     http
-      .expectOne('/api/admin/users/')
+      .expectOne('/api/admin/users')
       .flush(apiError('FORBIDDEN', 'Insufficient role'), { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable();
     expect(text()).toContain('You do not have permission to view this');

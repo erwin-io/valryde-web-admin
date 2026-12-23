@@ -8,7 +8,7 @@ import { apiError, user } from '../../../testing/fixtures';
 import { UserDetailPage } from './user-detail.page';
 import { UserStatusChange } from './user-status-change';
 
-const LIST = '/api/admin/users/';
+const LIST = '/api/admin/users';
 const commuter = user({ id: 'c1', displayName: 'Synthetic Commuter', roles: ['COMMUTER'] });
 const operator = user({ id: 'o1', displayName: 'Synthetic Operator', roles: ['OPERATOR'] });
 describe('Account detail reuse and lifecycle races', () => {

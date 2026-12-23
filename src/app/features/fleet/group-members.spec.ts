@@ -48,6 +48,6 @@ describe('G2 group members', () => {
     request().flush({ error: { code: 'FORBIDDEN', message: 'No', requestId: 'req-members' } }, { status, statusText: 'Failure' });
     await fixture.whenStable(); expect(text()).toContain(status === 403 ? 'You do not have permission' : 'Members could not be loaded');
     page().load(); empty(); await fixture.whenStable(); expect(text()).toContain('No members on this page');
-    http.expectNone('/api/admin/users/');
+    http.expectNone('/api/admin/users');
   });
 });

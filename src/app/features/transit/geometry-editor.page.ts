@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionTo
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -48,7 +49,7 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
 
 @Component({
   selector: 'app-geometry-editor-page',
-  imports: [DecimalPipe, MatButtonModule, MatIconModule, MatInputModule, PageHeader, PageState],
+  imports: [DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, PageHeader, PageState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './geometry-editor.page.html',
   styleUrl: './geometry-editor.page.scss',

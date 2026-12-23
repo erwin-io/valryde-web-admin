@@ -13,7 +13,7 @@ export class AdminUsersService {
 
   list(): Observable<PublicUser[]> {
     return this.http
-      .get<{ users: PublicUser[] }>(`${this.api}/admin/users/`)
+      .get<{ users: PublicUser[] }>(`${this.api}/admin/users`)
       .pipe(map((body) => body.users));
   }
 

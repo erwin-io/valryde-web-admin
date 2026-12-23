@@ -69,8 +69,14 @@
           @if (selectedPosition(); as position) {
             <fieldset>
               <legend>Vertex {{ selectedIndex()! + 1 }} {{ selectedIndex() === 0 ? '· Origin' : selectedIndex() === positions().length - 1 ? '· Destination' : '' }}</legend>
-              <label>Longitude <input #longitude type="number" step="0.000001" [value]="position[0]" [disabled]="saving()" /></label>
-              <label>Latitude <input #latitude type="number" step="0.000001" [value]="position[1]" [disabled]="saving()" /></label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Longitude</mat-label>
+                <input matInput #longitude type="number" step="0.000001" [value]="position[0]" [disabled]="saving()" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Latitude</mat-label>
+                <input matInput #latitude type="number" step="0.000001" [value]="position[1]" [disabled]="saving()" />
+              </mat-form-field>
               <button mat-stroked-button type="button" [disabled]="saving()" (click)="updateSelected(longitude.value, latitude.value)">Apply coordinates</button>
               <div class="nudge" role="group" aria-label="Move selected vertex in small steps">
                 <button mat-icon-button type="button" [disabled]="saving()" aria-label="Move vertex north" (click)="nudgeSelected(0, 0.0001)"><mat-icon>north</mat-icon></button>
@@ -84,11 +90,10 @@
             <p class="unavailable">Click the map to add the first vertex or import a LineString.</p>
           }
 
-          <label class="file-button">
-            <span>Import GeoJSON LineString</span>
-            <input type="file" accept=".geojson,.json,application/geo+json,application/json" [disabled]="saving()" (change)="importFile($event)" />
-          </label>
-          <p class="field-help">One LineString only, at most 1 MiB. FeatureCollections and polygons are rejected.</p>
+          <label for="geometry-import">Import GeoJSON LineString</label>
+          <input class="file-input" id="geometry-import" type="file" accept=".geojson,.json,application/geo+json,application/json"
+            aria-describedby="geometry-import-help" [disabled]="saving()" (change)="importFile($event)" />
+          <p class="field-help" id="geometry-import-help">One LineString only, at most 1 MiB. FeatureCollections and polygons are rejected.</p>
           @if (importProblem()) { <p class="field-error" role="alert">{{ importProblem() }}</p> }
 
           @if (!validation().valid) {

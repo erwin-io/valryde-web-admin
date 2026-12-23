@@ -15,7 +15,7 @@ import { GpsRequestListPage } from './gps-request-list.page';
 const APPS = '/api/vehicle-applications';
 const GPS = '/api/gps-setup-requests';
 const JEEPS = '/api/jeepneys';
-const USERS = '/api/admin/users/';
+const USERS = '/api/admin/users';
 
 const unit = jeepney({ id: 'j1', plateNo: 'ABC 1234' });
 const operator = user({ id: 'op-user', displayName: 'Omar Operator', email: 'omar@example.test', roles: ['OPERATOR'] });
