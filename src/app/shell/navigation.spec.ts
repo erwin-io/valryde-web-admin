@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { routes } from '../app.routes';
-import { NAVIGATION } from './navigation';
+import { activeNavigation, NAVIGATION } from './navigation';
 
 describe('NAVIGATION', () => {
   const shellRoutes = routes.find((r) => r.path === '')?.children ?? [];
@@ -22,5 +22,29 @@ describe('NAVIGATION', () => {
     expect(NAVIGATION.flatMap((g) => g.items).map((i) => i.route).join()).not.toMatch(
       /booking|payment|revenue|stops/,
     );
+  });
+
+  it.each([
+    ['/tracking', '/tracking'],
+    ['/tracking?status=ACTIVE#map', '/tracking'],
+    ['/tracking/deviations', '/tracking/deviations'],
+    ['/tracking/deviations?status=OPEN', '/tracking/deviations'],
+    ['/transit/routes/new', '/transit/routes'],
+    ['/transit/routes/123/directions/new', '/transit/routes'],
+    ['/transit/directions/123/edit', '/transit/routes'],
+    ['/transit/directions/123/geometry', '/transit/routes'],
+    ['/fleet/jeepneys/123', '/fleet/jeepneys'],
+    ['/fleet/groups/123', '/fleet/groups'],
+    ['/applications/vehicles/123', '/applications/vehicles'],
+    ['/applications/gps/123', '/applications/gps'],
+    ['/identity/users/123', '/identity/users'],
+    ['/system/reports/tracking', '/system/reports/tracking'],
+  ])('selects exactly the owning menu entry for %s', (url, expected) => {
+    expect(activeNavigation(url)?.route).toBe(expected);
+  });
+
+  it('does not activate partial segment lookalikes', () => {
+    expect(activeNavigation('/tracking-other')).toBeUndefined();
+    expect(activeNavigation('/fleet/jeepneys-import')).toBeUndefined();
   });
 });

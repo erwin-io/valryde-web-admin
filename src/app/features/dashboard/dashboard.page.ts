@@ -50,6 +50,27 @@ interface AttentionItem {
       title="Dashboard"
       [description]="'Signed in as ' + (user()?.displayName ?? '') + '. Choose an administrative task.'"
     />
+    <section aria-labelledby="summary-title">
+      <div class="summary-head"><h2 id="summary-title">Operational summary</h2><button mat-stroked-button type="button" (click)="loadSummary()"><mat-icon aria-hidden="true">refresh</mat-icon>Refresh summary</button></div>
+      <div class="summary-panels">
+        @for (panel of [{title:'Fleet and transit registry', data:registered()}, {title:'Tracking snapshot', data:tracking()}]; track panel.title) {
+          <div class="summary-panel">
+            <h3>{{ panel.title }}</h3>
+            @switch (panel.data.kind) {
+              @case ('ready') {
+                <dl class="metrics">@for (row of panel.data.rows; track row.label) { <div class="metric"><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div> }</dl>
+                @if (panel.data.asOf; as time) { <p class="muted">As of {{ time | date:'medium' }}. This is not a live feed.</p> }
+              }
+              @case ('loading') { <p role="status">Loading counts…</p> }
+              @case ('denied') { <p role="alert">This session cannot view these counts.</p> }
+              @case ('unavailable') { <p role="alert">Counts are unavailable. Missing data is not zero.</p> }
+            }
+          </div>
+        }
+      </div>
+
+      <p class="muted"><a routerLink="/system/reports/operations">View operational reports and readiness.</a> · <a routerLink="/tracking">Open live tracking</a></p>
+    </section>
     <section aria-labelledby="attention-title">
       <h2 id="attention-title">Needs attention</h2>
       @switch (attentionState()) {
@@ -81,7 +102,7 @@ interface AttentionItem {
       }
     </section>
     <section aria-labelledby="tasks-title">
-      <h2 id="tasks-title">Administrative tasks</h2>
+      <h2 id="tasks-title">Administrative shortcuts</h2>
       <ul class="tasks">
         @for (item of tasks; track item.route) {
           <li>
@@ -93,38 +114,27 @@ interface AttentionItem {
         }
       </ul>
     </section>
-    <section aria-labelledby="summary-title">
-      <h2 id="summary-title">Operational summary</h2>
-      <div class="summary-panels">
-        @for (panel of [{title:'Fleet and transit registry', data:registered()}, {title:'Tracking snapshot', data:tracking()}]; track panel.title) {
-          <div class="summary-panel">
-            <h3>{{ panel.title }}</h3>
-            @switch (panel.data.kind) {
-              @case ('ready') {
-                <dl>@for (row of panel.data.rows; track row.label) { <div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div> }</dl>
-                @if (panel.data.asOf; as time) { <p class="muted">As of {{ time | date:'medium' }}. This is not a live feed.</p> }
-              }
-              @case ('loading') { <p role="status">Loading counts…</p> }
-              @case ('denied') { <p role="alert">This session cannot view these counts.</p> }
-              @case ('unavailable') { <p role="alert">Counts are unavailable. Missing data is not zero.</p> }
-            }
-          </div>
-        }
-      </div>
-      <button mat-stroked-button type="button" (click)="loadSummary()">Refresh summary</button>
-      <p class="muted"><a routerLink="/system/reports/operations">View operational reports and readiness.</a></p>
-    </section>
+
   `,
   styles: `
-    section { margin-bottom: 32px; }
-    h2 { font: var(--mat-sys-title-medium); margin: 0 0 12px; }
-    .tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-    .tasks a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border: 1px solid var(--vr-border); border-radius: 8px; background: var(--vr-surface); color: var(--vr-text); text-decoration: none; }
+    section { margin-block: 1.5rem 2rem; }
+    h2 { font: var(--mat-sys-title-medium); margin: 0 0 .75rem; }
+    h3 { font: var(--mat-sys-title-small); margin: 0 0 .75rem; }
+    .summary-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+    .summary-head h2 { margin: 0; }
+    .summary-panels, .tasks, .metrics { display: grid; gap: .75rem; margin: 0; }
+    .summary-panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); margin-bottom: .75rem; }
+    .tasks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); list-style: none; padding: 0; }
+    .metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); grid-auto-rows: 1fr; }
+    .summary-panel, .metric, .tasks a { border: 1px solid var(--vr-border); border-radius: .5rem; background: var(--vr-surface); }
+    .summary-panel { padding: 1rem; min-width: 0; }
+    .metric { padding: .75rem; display: flex; flex-direction: column-reverse; justify-content: center; gap: .25rem; }
+    .metric dt { color: var(--vr-text-secondary); font: var(--mat-sys-label-medium); }
+    .metric dd, .count { color: var(--mat-sys-primary); font: var(--mat-sys-headline-small); font-variant-numeric: tabular-nums; margin: 0; }
+    .tasks a { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 3.5rem; padding: .65rem .85rem; color: var(--vr-text); text-decoration: none; box-sizing: border-box; }
     .tasks a:hover, .tasks a:focus-visible { border-color: var(--mat-sys-primary); }
-    .tasks mat-icon { color: var(--mat-sys-primary); }
-    .count { min-width: 32px; font-size: 22px; color: var(--mat-sys-primary); }
-    .summary-panels { display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 12px; margin-bottom: 12px; } .summary-panel { padding: 16px; border: 1px solid var(--vr-border); border-radius: 8px; } dl div { display:flex; justify-content:space-between; gap:12px; } dd { margin:0; font-weight:600; }
-    .muted { color: var(--vr-text-secondary); max-width: 72ch; margin: 0; }
+    .tasks mat-icon { color: var(--mat-sys-primary); flex-shrink: 0; }
+    .muted { color: var(--vr-text-secondary); max-width: 72ch; margin: .5rem 0 0; }
   `,
 })
 export class DashboardPage {

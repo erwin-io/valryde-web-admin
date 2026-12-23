@@ -1,20 +1,26 @@
+// Shared card and interaction hierarchy for the standalone authentication screens.
 .auth-layout {
+  box-sizing: border-box;
   display: grid;
   place-items: center;
   min-height: 100vh;
+  min-height: 100dvh;
   padding: 16px;
   background: var(--vr-surface-muted);
 }
 
 .auth-panel {
+  box-sizing: border-box;
   position: relative;
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
+  min-width: 0;
   padding: 32px;
   overflow: hidden;
   background: var(--vr-surface);
   border: 1px solid var(--vr-border);
-  border-radius: 8px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 7%);
 
   mat-progress-bar {
     position: absolute;
@@ -23,25 +29,46 @@
 }
 
 .brand {
-  margin: 0 0 24px;
-  color: var(--mat-sys-primary);
-  font-size: 20px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+
+  strong {
+    color: var(--vr-text);
+    font-size: 16px;
+    font-weight: 600;
+  }
 
   span {
     color: var(--vr-text-secondary);
-    font-weight: 400;
+    font-weight: 500;
   }
 }
 
+.brand-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--vr-info-bg);
+  color: var(--vr-primary);
+}
+
 h1 {
-  margin: 0;
-  font: var(--mat-sys-headline-small);
+  margin: 0 0 4px;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 600;
 }
 
 .hint {
-  margin: 4px 0 24px;
+  margin: 0 0 20px;
   color: var(--vr-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .notice {
@@ -49,9 +76,20 @@ h1 {
   gap: 8px;
   align-items: flex-start;
   margin: 0 0 16px;
-  padding: 12px;
-  border-radius: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
   background: var(--vr-info-bg);
+  color: var(--vr-text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
 
   &.error {
     color: var(--vr-error);
@@ -64,14 +102,33 @@ form {
   flex-direction: column;
   gap: 4px;
 
-  button {
-    height: 44px;
-    margin-top: 8px;
+  mat-form-field {
+    min-width: 0;
+    width: 100%;
   }
+}
+
+.password-toggle {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.primary-action {
+  min-height: 44px;
+  width: 100%;
+  margin-top: 4px;
 }
 
 .actions {
   display: flex;
-  gap: 8px;
-  margin-top: 24px;
+
+  .primary-action {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-panel {
+    padding: 24px;
+  }
 }

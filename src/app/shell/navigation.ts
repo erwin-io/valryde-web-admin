@@ -2,6 +2,8 @@ export interface NavItem {
   label: string;
   icon: string;
   route: string;
+  /** Related routes outside this item's URL hierarchy. */
+  relatedRoutes?: readonly string[];
 }
 
 export interface NavGroup {
@@ -19,7 +21,7 @@ export const NAVIGATION: NavGroup[] = [
   { label: 'Tracking Operations', items: [{ label: 'Live tracking map', icon: 'map', route: '/tracking' }, { label: 'Route deviations', icon: 'warning', route: '/tracking/deviations' }] },
   {
     label: 'Transit Network',
-    items: [{ label: 'Routes & directions', icon: 'route', route: '/transit/routes' }, { label: 'Geofences', icon: 'fence', route: '/system/geofences' }],
+    items: [{ label: 'Routes & directions', icon: 'route', route: '/transit/routes', relatedRoutes: ['/transit/directions'] }, { label: 'Geofences', icon: 'fence', route: '/system/geofences' }],
   },
   {
     label: 'Fleet Management',
@@ -51,3 +53,12 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
 ];
+
+/** Select exactly one owning navigation entry, preferring the most specific route. */
+export function activeNavigation(url: string): NavItem | undefined {
+  const path = url.split(/[?#]/, 1)[0].replace(/;[^/]+/g, '').replace(/\/+$/, '');
+  return NAVIGATION.flatMap((group) => group.items)
+    .flatMap((item) => [item.route, ...(item.relatedRoutes ?? [])].map((prefix) => ({ item, prefix })))
+    .filter(({ prefix }) => path === prefix || path.startsWith(`${prefix}/`))
+    .sort((left, right) => right.prefix.length - left.prefix.length)[0]?.item;
+}

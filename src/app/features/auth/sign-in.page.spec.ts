@@ -76,6 +76,53 @@ describe('SignInPage', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('shows and hides the password using the accessible Material icon button without submitting', async () => {
+    setup();
+    await fixture.whenStable();
+    const password = el().querySelector<HTMLInputElement>('input[formControlName="password"]')!;
+    const toggle = el().querySelector<HTMLButtonElement>('.password-toggle')!;
+    password.value = 'Demo!123';
+    password.dispatchEvent(new Event('input'));
+    expect(password.type).toBe('password');
+    expect(toggle.getAttribute('aria-label')).toBe('Show password');
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(password.type).toBe('text');
+    expect(toggle.getAttribute('aria-label')).toBe('Hide password');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(password.value).toBe('Demo!123');
+    expect(login).not.toHaveBeenCalled();
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(password.type).toBe('password');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('indicates sign-in progress and prevents another submission while awaiting the API', async () => {
+    setup();
+    let resolveLogin!: (value: ReturnType<typeof user>) => void;
+    login.mockReturnValue(new Promise<ReturnType<typeof user>>((resolve) => { resolveLogin = resolve; }));
+    await fixture.whenStable();
+    const [email, password] = Array.from(el().querySelectorAll('input'));
+    email.value = 'admin@example.test';
+    email.dispatchEvent(new Event('input'));
+    password.value = 'Demo!123';
+    password.dispatchEvent(new Event('input'));
+    const form = el().querySelector('form')!;
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(form.getAttribute('aria-busy')).toBe('true');
+    expect(el().querySelector('mat-progress-bar[aria-label="Signing in"]')).toBeTruthy();
+    expect(el().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    form.dispatchEvent(new Event('submit'));
+    expect(login).toHaveBeenCalledTimes(1);
+    resolveLogin(user());
+    await fixture.whenStable();
+    expect(form.getAttribute('aria-busy')).toBe('false');
+  });
+
   it('explains a session that ended', async () => {
     setup({ reason: 'session-expired' });
     await fixture.whenStable();

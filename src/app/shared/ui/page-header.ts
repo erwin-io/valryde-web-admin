@@ -38,15 +38,17 @@ export interface Breadcrumb {
     </div>
   `,
   styles: `
-    :host { display: block; margin-bottom: 24px; }
+    :host { display: block; margin-bottom: 20px; }
     .breadcrumbs ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 14px; }
     .breadcrumbs li:not(:last-child)::after { content: '/'; margin-left: 4px; color: var(--vr-text-secondary); }
     .breadcrumbs a { color: var(--mat-sys-primary); }
     .breadcrumbs span { color: var(--vr-text-secondary); }
     .heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
-    h1 { margin: 0; font: var(--mat-sys-headline-small); }
+    .heading > div:first-child { min-width: 0; }
+    h1 { margin: 0; font: var(--mat-sys-headline-small); font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
     .description { margin: 4px 0 0; color: var(--vr-text-secondary); max-width: 72ch; }
-    .actions { display: flex; gap: 8px; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+    .actions:empty { display: none; }
   `,
 })
 export class PageHeader {

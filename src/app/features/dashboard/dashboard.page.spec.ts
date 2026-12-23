@@ -108,4 +108,22 @@ describe('DashboardPage', () => {
     expect(host.textContent).toContain('This session cannot view these counts.');
     expect(host.textContent).not.toContain('Online trackers');
   });
+
+  it('renders a loading status before data and a real zero only after a complete snapshot', async () => {
+    await fixture.whenStable();
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    expect(text()).toContain('Loading counts');
+    expect(text()).not.toContain('Online trackers');
+    http.expectOne('/api/vehicle-applications').flush({ applications: [] });
+    http.expectOne('/api/gps-setup-requests').flush({ requests: [] });
+    flushRegistry();
+    http.expectOne(trackingUrl).flush({
+      schemaVersion: 1, complete: true, snapshotAt: '2026-12-22T00:00:00Z',
+      summary: { total: 0, online: 0, offline: 0, unknown: 0, current: 0, offRoute: 0 },
+    });
+    await fixture.whenStable();
+    expect(text()).toMatch(/Online trackers\s*0/);
+    expect(text()).toContain('This is not a live feed.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-panels .metric dt')?.textContent).toBe('Operators');
+  });
 });

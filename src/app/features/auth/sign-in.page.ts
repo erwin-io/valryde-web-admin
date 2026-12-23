@@ -37,11 +37,13 @@ export class SignInPage {
     password: ['', Validators.required],
   });
   protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly sessionExpired =
     this.route.snapshot.queryParamMap.get('reason') === 'session-expired';
 
   protected async submit(): Promise<void> {
+    if (this.submitting()) return;
     this.form.controls.email.setValue(this.form.controls.email.value.trim());
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -58,6 +60,7 @@ export class SignInPage {
     } catch (err) {
       this.error.set(signInMessage(err));
       this.form.controls.password.reset();
+      this.showPassword.set(false);
     } finally {
       this.submitting.set(false);
     }
