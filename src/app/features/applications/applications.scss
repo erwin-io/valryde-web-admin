@@ -15,7 +15,8 @@
 
 .decision {
   display: flex;
-  gap: 24px;
+  gap: 16px;
+  flex-wrap: wrap;
   margin-bottom: 8px;
 }
 
@@ -32,31 +33,33 @@
 form {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
 }
 
 .form-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
 
   mat-form-field {
     flex: 1 1 220px;
+    min-width: 0;
+    max-width: 100%;
   }
 }
 
 .form-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
   justify-content: flex-end;
   margin-top: 8px;
 }
 
 .checks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 4px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px 16px;
   margin-bottom: 8px;
 }
 
@@ -94,6 +97,6 @@ form {
 }
 @media (min-width: 1200px) {
   .schedule-fields:has(app-local-date-time-picker) > mat-form-field {
-    margin-top: 26px;
+    margin-top: 28px;
   }
 }

@@ -22,7 +22,7 @@
     }
 
     <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="submitting()" novalidate>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Email</mat-label>
         <input matInput type="text" inputmode="email" formControlName="email" autocomplete="username" required />
         @if (form.controls.email.hasError('required')) {
@@ -30,7 +30,7 @@
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Password</mat-label>
         <input
           matInput

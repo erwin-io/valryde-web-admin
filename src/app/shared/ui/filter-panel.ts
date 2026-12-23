@@ -35,6 +35,12 @@ import { MatIconModule } from '@angular/material/icon';
     .controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; min-inline-size: 0; padding-top: 16px; }
     .controls[hidden] { display: none; }
     mat-chip-set { max-width: 100%; }
+    @media (max-width: 600px) {
+      .filter-panel { padding: 12px; }
+      .toolbar, .controls { gap: 12px; }
+      .controls { padding-top: 12px; }
+      :host ::ng-deep .controls > mat-form-field { width: 100%; min-width: 0; }
+    }
   `,
 })
 export class FilterPanel {

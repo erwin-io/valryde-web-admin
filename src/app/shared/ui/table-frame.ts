@@ -6,10 +6,14 @@ import { MatIconModule } from '@angular/material/icon';
   selector: 'app-table-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  template: `<div class="vr-table-scroll"><ng-content /></div>`,
+  template: `<div class="vr-table-scroll" tabindex="0" role="region" aria-label="Table content; scroll horizontally when needed"><ng-content /></div>`,
   styles: `
     app-table-frame { display: block; border: 1px solid var(--vr-border); border-radius: 12px; background: var(--vr-surface); overflow: hidden; min-inline-size: 0; max-inline-size: 100%; }
     app-table-frame .vr-table-scroll { overflow-x: auto; max-inline-size: 100%; }
+    app-table-frame .vr-table-scroll:focus-visible { outline-offset: -2px; }
+    @media (max-width: 600px) {
+      app-table-frame .mat-mdc-table:has(.mat-mdc-header-cell:nth-child(4)) { min-width: 520px; }
+    }
     app-table-frame .mat-mdc-cell, app-table-frame .mat-mdc-header-cell { overflow-wrap: anywhere; }
     app-table-frame .mat-mdc-table { width: 100%; }
     app-table-frame .mat-mdc-header-row { background: var(--vr-surface-muted); color: var(--vr-text); }

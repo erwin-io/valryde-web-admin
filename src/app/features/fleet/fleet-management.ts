@@ -75,12 +75,12 @@ const bounded = (value: string, max: number) => value.trim().length > 0 && value
             @if (mode() === 'assign-driver' && !jeepney()?.operatorId) {
               <p role="status">This jeepney must belong to an operator before a driver can be assigned.</p>
             } @else {
-              <mat-form-field appearance="outline"><mat-label>Action</mat-label><mat-select name="operation" [(ngModel)]="operation">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Action</mat-label><mat-select name="operation" [(ngModel)]="operation">
                 <mat-option value="add">{{ mode() === 'assign-driver' ? 'Assign / replace driver' : 'Add member' }}</mat-option>
                 <mat-option value="remove">{{ mode() === 'assign-driver' ? 'Unassign active driver' : 'Remove member' }}</mat-option>
               </mat-select></mat-form-field>
               @if (mode() === 'group-members') {
-                <mat-form-field appearance="outline"><mat-label>Member type</mat-label><mat-select name="memberType" [(ngModel)]="memberType"><mat-option value="drivers">Driver</mat-option><mat-option value="jeepneys">Jeepney</mat-option></mat-select></mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Member type</mat-label><mat-select name="memberType" [(ngModel)]="memberType"><mat-option value="drivers">Driver</mat-option><mat-option value="jeepneys">Jeepney</mat-option></mat-select></mat-form-field>
               }
               @if (mode() === 'group-members' || operation === 'add') {
                 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Business record ID</mat-label><input matInput name="memberId" [(ngModel)]="memberId" #memberField="ngModel" required [pattern]="uuidInput" [errorStateMatcher]="fieldMatcher" />
@@ -96,7 +96,7 @@ const bounded = (value: string, max: number) => value.trim().length > 0 && value
       </app-modal-form>
     </ng-template>
   `,
-  styles: `.fields { display:grid; gap:12px; min-width:0; } mat-form-field { width:100%; } p { margin:0; } :host { display:inline-block; }`,
+  styles: `.fields { display:grid; gap:16px; min-width:0; } mat-form-field { width:100%; } p { margin:0; } :host { display:inline-block; }`,
 })
 export class FleetManagement {
   private readonly http = inject(HttpClient);

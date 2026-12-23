@@ -35,6 +35,12 @@
   flex-basis: 100%;
 }
 
+@media (max-width: 599.98px) {
+  .filters { gap: 12px; }
+  .filters .search { flex: 1 1 100%; }
+  .filters app-filter-panel { flex: 1 1 100%; }
+}
+
 @media (min-width: 768px) {
   .panel:has(> .filters + app-filter-panel) {
     display: grid;

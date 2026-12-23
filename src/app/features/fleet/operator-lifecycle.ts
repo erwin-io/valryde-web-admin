@@ -20,7 +20,7 @@ import { OperatorEntry } from './directory.models';
   selector: 'app-operator-lifecycle',
   imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, ModalForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `:host { display:block; min-inline-size:0; max-inline-size:100%; } .operator-action { display:grid; justify-items:end; gap:8px; } p { margin:0; max-inline-size:30rem; overflow-wrap:anywhere; }`,
+  styles: `:host { display:block; min-inline-size:0; max-inline-size:100%; } .operator-action { display:grid; justify-items:end; gap:12px; } p { margin:0; max-inline-size:30rem; overflow-wrap:anywhere; } .editor-fields { display:grid; gap:16px; min-width:0; } .editor-fields mat-form-field { width:100%; min-width:0; }`,
   template: `
     @if (canManage()) {
       <div class="operator-action">
@@ -31,17 +31,17 @@ import { OperatorEntry } from './directory.models';
           <app-modal-form [title]="target() ? 'Edit operator name' : 'Invite operator'"
             [submitLabel]="target() ? 'Save name' : 'Send invitation'" [saving]="busy()" [error]="problem()"
             (save)="submit()" (cancelled)="close()">
-            <div [formGroup]="form">
+            <div class="editor-fields" [formGroup]="form">
               @if (target(); as entry) {
                 <p>Editing {{ entry.email }}. Email, roles and vehicle approvals are unchanged.</p>
               } @else {
                 <p>Creates an operator account and requests an invitation email. No vehicle is approved.</p>
-                <mat-form-field appearance="outline"><mat-label>Operator email</mat-label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Operator email</mat-label>
                   <input matInput type="email" autocomplete="email" maxlength="254" formControlName="email" />
                   <mat-error>Enter a valid email address.</mat-error>
                 </mat-form-field>
               }
-              <mat-form-field appearance="outline"><mat-label>Display name</mat-label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Display name</mat-label>
                 <input matInput maxlength="120" formControlName="displayName" />
                 <mat-error>Enter a display name of 1-120 characters.</mat-error>
               </mat-form-field>

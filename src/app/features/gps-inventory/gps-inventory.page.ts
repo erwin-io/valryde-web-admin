@@ -51,7 +51,7 @@ type MappingView =
     @if (trackingError()) { <p role="alert">Vehicle tracker status unavailable: {{ trackingError() }}</p> }
     @if (tracking(); as snapshot) { <p>Vehicle status snapshot: <time [attr.datetime]="snapshot.snapshotAt">{{ snapshot.snapshotAt }}</time></p> }
     <p>Device mapping is checked when you open a record. Tracker status belongs to the vehicle snapshot, not to the device serial number.</p>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="inventory-search">
       <mat-label>Search vehicle or request</mat-label>
       <input matInput type="search" [value]="query()" (input)="setQuery($any($event.target).value)" />
     </mat-form-field>
@@ -125,8 +125,8 @@ type MappingView =
             }
           }
         }
-        <a [routerLink]="['/applications/gps', row.id]">Open installation and mapping workflow</a>
-        <button mat-stroked-button type="button" (click)="close()">Close mapping</button>
+        <div class="mapping-actions"><a [routerLink]="['/applications/gps', row.id]">Open installation and mapping workflow</a>
+        <button mat-stroked-button type="button" (click)="close()">Close mapping</button></div>
       </section>
     }
   `,
@@ -134,7 +134,7 @@ type MappingView =
     caption { text-align: start; font-weight: 600; padding: .5rem; }
     th, td { padding: .6rem; border-bottom: 1px solid var(--vr-border); text-align: start; overflow-wrap: anywhere; }
     section { border: 1px solid var(--vr-border); padding: 1rem; margin-top: 1rem; }
-    dd { overflow-wrap: anywhere; } button { margin: .35rem; min-height: 2rem; }`,
+    dd { overflow-wrap: anywhere; } .inventory-search { width:min(100%,360px); margin-bottom:16px; } .mapping-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:16px; } :host > button { margin-block:12px; } button { min-height: 2rem; }`,
 })
 export class GpsInventoryPage {
   private readonly http = inject(HttpClient);

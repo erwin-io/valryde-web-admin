@@ -120,10 +120,10 @@ interface AttentionItem {
     section { margin-block: 1.5rem 2rem; }
     h2 { font: var(--mat-sys-title-medium); margin: 0 0 .75rem; }
     h3 { font: var(--mat-sys-title-small); margin: 0 0 .75rem; }
-    .summary-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+    .summary-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
     .summary-head h2 { margin: 0; }
-    .summary-panels, .tasks, .metrics { display: grid; gap: .75rem; margin: 0; }
-    .summary-panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); margin-bottom: .75rem; }
+    .summary-panels, .tasks, .metrics { display: grid; gap: 1rem; margin: 0; }
+    .summary-panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); margin-bottom: 1rem; }
     .tasks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); list-style: none; padding: 0; }
     .metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); grid-auto-rows: 1fr; }
     .summary-panel, .metric, .tasks a { border: 1px solid var(--vr-border); border-radius: .5rem; background: var(--vr-surface); }

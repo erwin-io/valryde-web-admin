@@ -26,7 +26,7 @@ interface MemberPage { members: Member[]; pagination: { page: number; pageSize: 
   template: `
     <section class="panel" aria-label="Fleet group members">
       <h2>Group members</h2>
-      <app-filter-panel [activeFilters]="type() ? [type() === 'DRIVER' ? 'Member type: Drivers' : 'Member type: Jeepneys'] : []" (clear)="filter('')"><mat-form-field appearance="outline"><mat-label>Member type</mat-label>
+      <app-filter-panel [activeFilters]="type() ? [type() === 'DRIVER' ? 'Member type: Drivers' : 'Member type: Jeepneys'] : []" (clear)="filter('')"><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Member type</mat-label>
         <mat-select [value]="type()" (selectionChange)="filter($event.value)">
           <mat-option value="">Drivers and jeepneys</mat-option><mat-option value="DRIVER">Drivers</mat-option>
           <mat-option value="JEEPNEY">Jeepneys</mat-option>

@@ -30,7 +30,7 @@ export interface ConfirmDialogData {
       </button>
     </mat-dialog-actions>
   `,
-  styles: `.destructive { --mat-button-filled-container-color: var(--vr-error); }`,
+  styles: `mat-dialog-actions { gap: 12px; flex-wrap: wrap; } mat-dialog-actions > button + button { margin-left: 0; } .destructive { --mat-button-filled-container-color: var(--vr-error); }`,
 })
 export class ConfirmDialog {
   protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);

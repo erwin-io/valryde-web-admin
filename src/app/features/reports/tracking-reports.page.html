@@ -27,12 +27,12 @@
   <h2 id="report-title">Historical tracking report</h2>
   <p>GPS history shows retained, genuine Bridge-created 60-second checkpoints. Gaps may occur; missing positions are not estimated. Full raw Traccar telemetry is excluded from MVP reports.</p>
   <form (submit)="$event.preventDefault(); submit()">
-    <mat-form-field appearance="outline"><mat-label>Report type</mat-label>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Report type</mat-label>
       <mat-select [value]="kind()" (selectionChange)="kind.set($event.value)">
         <mat-option value="positions">Sampled GPS history (24 hours maximum)</mat-option><mat-option value="events">Deviation / re-entry records (30 days maximum)</mat-option>
       </mat-select>
     </mat-form-field>
-    <mat-form-field appearance="outline"><mat-label>Jeepney</mat-label>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Jeepney</mat-label>
       <mat-select [value]="jeepney()" (selectionChange)="jeepney.set($event.value)">
         <mat-option value="">{{ kind() === 'positions' ? 'Choose vehicle' : 'All vehicles' }}</mat-option>
         @for (v of vehicles(); track v.id) { <mat-option [value]="v.id">{{ v.plateNo }}</mat-option> }

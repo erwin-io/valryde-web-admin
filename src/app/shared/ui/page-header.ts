@@ -47,7 +47,7 @@ export interface Breadcrumb {
     .heading > div:first-child { min-width: 0; }
     h1 { margin: 0; font: var(--mat-sys-headline-small); font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
     .description { margin: 4px 0 0; color: var(--vr-text-secondary); max-width: 72ch; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 100%; }
     .actions:empty { display: none; }
   `,
 })

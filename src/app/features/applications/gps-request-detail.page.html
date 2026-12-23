@@ -101,7 +101,7 @@
                   [error]="transitionForm.controls.scheduledAt.invalid && transitionForm.controls.scheduledAt.touched ? 'Choose when the installation will happen.' : ''" />
               }
               @if (transitions().includes('REJECTED')) {
-                <mat-form-field appearance="outline">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Rejection reason (required to reject)</mat-label>
                   <input matInput formControlName="rejectedReason" maxlength="2000" />
                   @if (transitionForm.controls.rejectedReason.invalid) {
@@ -165,7 +165,7 @@
           }
           <form [formGroup]="mappingForm" (ngSubmit)="submitMapping()" novalidate>
             <div class="form-row">
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>IMEI</mat-label>
                 <input matInput formControlName="imei" inputmode="numeric" maxlength="17" autocomplete="off" />
                 <mat-hint>14 to 17 digits.</mat-hint>
@@ -173,14 +173,14 @@
                   <mat-error>Enter 14 to 17 digits.</mat-error>
                 }
               </mat-form-field>
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Serial number</mat-label>
                 <input matInput formControlName="serialNumber" maxlength="128" autocomplete="off" />
                 @if (mappingForm.controls.serialNumber.invalid) {
                   <mat-error>Enter a serial number of up to 128 characters.</mat-error>
                 }
               </mat-form-field>
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Traccar unique ID</mat-label>
                 <input matInput formControlName="traccarUniqueId" maxlength="128" autocomplete="off" />
                 <mat-hint>The device identifier configured in Traccar.</mat-hint>
@@ -221,7 +221,7 @@
                 <mat-checkbox [formControlName]="c.key">{{ c.label }}</mat-checkbox>
               }
             </div>
-            <mat-form-field appearance="outline" class="full">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
               <mat-label>Notes (optional)</mat-label>
               <textarea matInput formControlName="notes" rows="2" maxlength="2000"></textarea>
             </mat-form-field>

@@ -48,14 +48,14 @@ class LocalDateTimeAdapter extends NativeDateAdapter {
   template: `
     <div class="picker-label">{{ label() }}</div>
     <div class="date-time" role="group" [attr.aria-label]="label()">
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Date</mat-label>
         <input matInput [matDatepicker]="calendar" [formControl]="date" required placeholder="YYYY-MM-DD" (blur)="onTouched()" autocomplete="off" />
         <mat-datepicker-toggle matIconSuffix [for]="calendar" />
         <mat-datepicker #calendar />
         @if (date.hasError('matDatepickerParse')) { <mat-error>Enter a valid date (YYYY-MM-DD).</mat-error> } @else if (date.hasError('required')) { <mat-error>Choose a date.</mat-error> }
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Time (local)</mat-label>
         <input matInput [matTimepicker]="clock" [matTimepickerOpenOnClick]="false" [formControl]="time" required placeholder="HH:mm" (blur)="onTouched()" autocomplete="off" />
         <mat-timepicker-toggle matIconSuffix [for]="clock" />
@@ -67,11 +67,11 @@ class LocalDateTimeAdapter extends NativeDateAdapter {
   `,
   styles: `
     :host { display:block; min-width:0; }
-    .picker-label { font-size:14px; font-weight:500; margin:0 0 6px; }
-    .date-time { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 160px),1fr)); align-items:start; gap:12px; }
+    .picker-label { font-size:14px; font-weight:500; margin:0 0 8px; }
+    .date-time { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 160px),1fr)); align-items:start; gap:16px; }
     mat-form-field { width:100%; min-width:0; }
     .error { color:var(--vr-error); margin:0 0 8px; font-size:13px; }
-    @media (max-width:600px) { .date-time { grid-template-columns:1fr; gap:0; } }
+    @media (max-width:600px) { .date-time { grid-template-columns:1fr; gap:12px; } }
   `,
 })
 export class LocalDateTimePicker implements ControlValueAccessor, Validator {

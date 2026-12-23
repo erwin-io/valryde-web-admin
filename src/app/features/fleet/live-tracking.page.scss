@@ -1,5 +1,5 @@
 .map { min-height: 420px; height: min(60vh, 650px); width: 100%; background: var(--vr-surface-muted); border-radius: 12px; overflow: hidden; border: 1px solid var(--vr-border); }
-.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
-.plate-search { width: min(100%, 360px); }
+.filters { display: grid; width: 100%; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+.plate-search { width: min(100%, 360px); margin-bottom: 16px; }
 .vehicles { padding-left: 1.25rem; }
 .vehicles li { margin-bottom: .6rem; overflow-wrap: anywhere; }

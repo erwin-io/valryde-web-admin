@@ -1,7 +1,7 @@
 :host { display: block; }
-.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; align-items: start; }
-.plate-search { width: min(100%, 360px); }
-.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.filters { display: grid; width: 100%; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; align-items: start; }
+.plate-search { width: min(100%, 360px); margin-bottom: 16px; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 section { margin-block: 24px; }
 nav { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px; }
 table { min-width: 600px; }

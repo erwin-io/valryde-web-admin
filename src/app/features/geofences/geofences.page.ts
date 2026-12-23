@@ -30,11 +30,11 @@ interface Result { geofences: Geofence[]; hasMore: boolean }
   imports: [FormsModule, PageHeader, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatCheckboxModule, MatIconModule, MatTableModule, MatSortModule, ModalForm, TableEmpty, TableFrame, FilterPanel, GeofenceMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './geofences.page.html',
-  styles: `section { padding: 12px; margin: 0 0 12px; } .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-    .search { width:min(100%, 360px); } .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px; }
-    .wide { grid-column:1/-1; } .shape-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; } nav { display:flex; justify-content:flex-end; align-items:center; gap:8px; padding:8px; }
-    mat-form-field { width:100%; } .search { width:min(100%, 360px); } table { min-width:560px; }
-    app-geofence-map { display:block; margin-bottom:12px; } .coordinate-hint { color:var(--vr-text-secondary); font-size:14px; margin:0 0 8px; }`,
+  styles: `section { padding: 12px; margin: 0 0 12px; } .actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+    .search { width:min(100%, 360px); margin-bottom:16px; } .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:16px; }
+    .wide { grid-column:1/-1; } .shape-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px; } nav { display:flex; justify-content:flex-end; align-items:center; gap:8px; padding:8px; }
+    mat-form-field { width:100%; } table { min-width:560px; }
+    app-geofence-map { display:block; margin-bottom:16px; } .coordinate-hint { color:var(--vr-text-secondary); font-size:14px; margin:0 0 8px; }`,
 })
 export class GeofencesPage {
   private readonly http = inject(HttpClient);

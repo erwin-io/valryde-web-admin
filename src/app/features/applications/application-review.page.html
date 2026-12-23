@@ -110,7 +110,7 @@
             @if (form.controls.decision.touched && form.controls.decision.invalid) {
               <p class="field-error" role="alert">Choose Approve or Reject.</p>
             }
-            <mat-form-field appearance="outline" class="full">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
               <mat-label>Review notes (optional)</mat-label>
               <textarea matInput formControlName="reviewNotes" rows="3" maxlength="2000"></textarea>
               <mat-hint>Visible with the decision record.</mat-hint>

@@ -1,24 +1,24 @@
 <app-page-header title="Route deviation monitoring" description="Current off-route vehicles and recorded deviation/re-entry events. Only fresh verified positions are treated as current." />
 <form (submit)="$event.preventDefault(); apply()">
-  <mat-form-field appearance="outline" class="plate-search">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="plate-search">
     <mat-label>Plate search (current list)</mat-label><mat-icon matPrefix>search</mat-icon>
     <input matInput type="search" [value]="plate()" (input)="search($any($event.target).value)" />
   </mat-form-field>
   <app-filter-panel [activeFilters]="activeFilters()" (clear)="resetFilters()">
     <div class="filters">
-      <mat-form-field appearance="outline"><mat-label>Operator</mat-label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Operator</mat-label>
         <mat-select [value]="operator()" (selectionChange)="operator.set($event.value)">
           <mat-option value="">All operators</mat-option>
           @for (option of operators(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline"><mat-label>Direction</mat-label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction</mat-label>
         <mat-select [value]="direction()" (selectionChange)="direction.set($event.value)">
           <mat-option value="">All directions</mat-option>
           @for (option of directions(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline"><mat-label>Jeepney (history only)</mat-label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Jeepney (history only)</mat-label>
         <mat-select [value]="jeepney()" (selectionChange)="jeepney.set($event.value)">
           <mat-option value="">All vehicles</mat-option>
           @for (option of jeepneys(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }

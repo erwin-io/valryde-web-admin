@@ -6,19 +6,19 @@ form {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   align-items:start;
-  gap:12px;
+  gap:16px;
 }
 form > mat-form-field { width:100%; min-width:0; }
 form > .actions { grid-column:1/-1; justify-content:flex-end; }
 /* Give compound fields their own room rather than stretching the other form fields vertically. */
 @media (min-width:1550px) {
   form { grid-template-columns:minmax(220px,1fr) minmax(180px,1fr) minmax(340px,1.5fr) minmax(340px,1.5fr); }
-  form > mat-form-field { margin-top:26px; }
+  form > mat-form-field { margin-top:28px; }
 }
 @media (max-width:900px) {
   form { grid-template-columns:minmax(0,1fr); }
 }
-.actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
 table { min-width:600px; }
-nav { margin-block:8px; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; }
+nav { margin-block:12px; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:12px; }
 @media print { button, form, nav { display:none; } }
