@@ -1,0 +1,19 @@
+<h2 mat-dialog-title>Pick {{ data.title.toLowerCase() }} location</h2>
+<mat-dialog-content>
+  <p>Search for a place or click the map, then confirm the editable name. This changes the name only, not the route line.</p>
+  <app-map-place-search (placeSelected)="selectPlace($event)" />
+  <div #mapHost class="map" aria-label="Map for selecting location"></div>
+  @if (issue()) { <p role="status">Basemap unavailable. You can still select a search result, or cancel and enter a name manually.</p> }
+  @if (point(); as position) {
+    <p role="status">Selected location: {{ position[1].toFixed(6) }}, {{ position[0].toFixed(6) }}</p>
+  } @else { <p role="status">Select a location before confirming.</p> }
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Location name</mat-label>
+    <input matInput [formControl]="label" maxlength="160" required />
+    <mat-error>Enter a location name up to 160 characters.</mat-error>
+  </mat-form-field>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="cancel()">Cancel</button>
+  <button mat-flat-button type="button" [disabled]="!point() || label.invalid" (click)="confirm()">Use location</button>
+</mat-dialog-actions>

@@ -1,0 +1,22 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>{{ label() }}</mat-label>
+  <input matInput [formControl]="control()" [attr.formControlName]="controlName()" maxlength="160" required autocomplete="off"
+    [matAutocomplete]="matches" (input)="search($any($event.target).value)" />
+  <button mat-icon-button matSuffix type="button" [attr.aria-label]="'Pick ' + label().toLowerCase() + ' on map'"
+    [disabled]="control().disabled" (click)="openMap()"><mat-icon>location_on</mat-icon></button>
+  <mat-autocomplete #matches="matAutocomplete" (optionSelected)="select($event.option.value)">
+    @for (place of lookup.places(); track place.id) {
+      <mat-option [value]="place.label.length <= 160 ? place.label : place.name.slice(0, 160)">{{ place.label }}</mat-option>
+    }
+    @if (lookup.busy()) { <mat-option disabled>Searching locations…</mat-option> }
+    @if (lookup.state() === 'empty') { <mat-option disabled>No matches; enter your own location name.</mat-option> }
+    @if (lookup.state() === 'error') { <mat-option disabled>Location search unavailable; enter the name manually.</mat-option> }
+  </mat-autocomplete>
+  @if (control().invalid) { <mat-error>Enter a {{ label().toLowerCase() }} name of up to 160 characters.</mat-error> }
+</mat-form-field>
+<div class="search-status" role="status">
+  @if (lookup.busy()) { Searching locations… }
+  @else if (lookup.state() === 'results') { {{ lookup.places().length }} matching locations · © OpenStreetMap contributors }
+  @else if (lookup.state() === 'empty') { No matching locations. Free text is allowed. }
+  @else if (lookup.state() === 'error') { {{ lookup.message() }} Free text is allowed. }
+</div>

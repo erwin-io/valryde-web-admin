@@ -1,0 +1,6 @@
+.map { height:clamp(155px, 36vh, 340px); width:100%; border:1px solid var(--vr-border); border-radius:8px; overflow:hidden; margin:12px 0; }
+mat-form-field { width:100%; }
+mat-dialog-content p { margin:0 0 12px; font:var(--mat-sys-body-medium); }
+mat-dialog-actions { gap:8px; flex-wrap:wrap; }
+.map { box-sizing:border-box; }
+mat-dialog-content { max-height:none; min-height:0; overflow-x:hidden; }

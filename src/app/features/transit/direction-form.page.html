@@ -71,21 +71,10 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Origin</mat-label>
-          <input matInput formControlName="originName" maxlength="160" required />
-          @if (form.controls.originName.invalid) {
-            <mat-error>Enter an origin name of up to 160 characters.</mat-error>
-          }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Destination</mat-label>
-          <input matInput formControlName="destinationName" maxlength="160" required />
-          @if (form.controls.destinationName.invalid) {
-            <mat-error>Enter a destination name of up to 160 characters.</mat-error>
-          }
-        </mat-form-field>
+        <app-place-label-field label="Origin" controlName="originName" [control]="form.controls.originName"
+          [center]="direction()?.geometry?.coordinates?.[0]" />
+        <app-place-label-field label="Destination" controlName="destinationName" [control]="form.controls.destinationName"
+          [center]="direction()?.geometry?.coordinates?.at(-1)" />
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Route corridor (metres)</mat-label>

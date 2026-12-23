@@ -1,0 +1,4 @@
+:host { display:block; min-width:0; }
+mat-form-field { width:100%; }
+.search-status { margin-top:4px; color:var(--vr-text-secondary); font:var(--mat-sys-body-small); }
+.search-status:empty { display:none; }

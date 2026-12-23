@@ -32,6 +32,7 @@
               @if (!creating()) { <button mat-button type="button" [disabled]="saving() || !dirty()" (click)="reset()">Reset</button> }
             </div>
           </div>
+          <app-map-place-search class="location-search" [locked]="saving()" (placeSelected)="focusPlace($event)" />
           <div class="map-tools" role="group" aria-label="Map editing tools">
             <button mat-stroked-button type="button" [disabled]="saving()" [attr.aria-pressed]="drawing()" (click)="drawing.set(true)"><mat-icon>add_location</mat-icon> Add waypoints</button>
             <button mat-stroked-button type="button" [disabled]="saving()" [attr.aria-pressed]="!drawing()" (click)="drawing.set(false)"><mat-icon>pan_tool</mat-icon> Explore map</button>
@@ -58,12 +59,8 @@
               <h2 id="direction-details-title">Direction details</h2>
               <p class="field-help">Route {{ r.routeCode }} · {{ r.publicName }}. New directions are Draft.</p>
               <form class="direction-fields" [formGroup]="form" (ngSubmit)="save()" novalidate>
-                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Origin</mat-label><input matInput formControlName="originName" maxlength="160" required />
-                  @if (form.controls.originName.invalid) { <mat-error>Enter an origin up to 160 characters.</mat-error> }
-                </mat-form-field>
-                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Destination</mat-label><input matInput formControlName="destinationName" maxlength="160" required />
-                  @if (form.controls.destinationName.invalid) { <mat-error>Enter a destination up to 160 characters.</mat-error> }
-                </mat-form-field>
+                <app-place-label-field label="Origin" controlName="originName" [control]="form.controls.originName" [center]="positions()[0]" />
+                <app-place-label-field label="Destination" controlName="destinationName" [control]="form.controls.destinationName" [center]="positions().at(-1)" />
                 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction name</mat-label><input matInput formControlName="directionLabel" maxlength="120" required />
                   @if (form.controls.directionLabel.hasError('duplicate')) { <mat-error>Another direction on this route already uses this name.</mat-error> }
                   @else if (form.controls.directionLabel.invalid) { <mat-error>Enter a direction name up to 120 characters.</mat-error> }

@@ -1,0 +1,27 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Search location</mat-label>
+  <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+  <input matInput [readonly]="locked()" [formControl]="query" [matAutocomplete]="locations"
+    autocomplete="off" maxlength="120" placeholder="City, street or place" />
+  @if (query.value) {
+    <button mat-icon-button matSuffix type="button" aria-label="Clear location search" [disabled]="locked()" (click)="clear()">
+      <mat-icon>close</mat-icon>
+    </button>
+  }
+  <mat-autocomplete #locations="matAutocomplete" [displayWith]="display" (optionSelected)="select($event.option.value)">
+    @for (place of lookup.places(); track place.id) {
+      <mat-option [value]="place">{{ place.label }}</mat-option>
+    }
+    @if (lookup.busy()) { <mat-option disabled>Searching locations…</mat-option> }
+    @if (lookup.state() === 'empty') { <mat-option disabled>No matching locations</mat-option> }
+    @if (lookup.state() === 'error') { <mat-option disabled>{{ lookup.message() }}</mat-option> }
+  </mat-autocomplete>
+  <mat-hint>Find a place without changing the route line.</mat-hint>
+</mat-form-field>
+<div class="status" role="status" aria-live="polite">
+  @if (lookup.busy()) { Searching locations… }
+  @else if (lookup.state() === 'empty') { No matching locations. }
+  @else if (lookup.state() === 'error') { {{ lookup.message() }} }
+  @else if (lookup.state() === 'results') { {{ lookup.places().length }} matching locations. }
+</div>
+<p class="attribution">Search data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></p>

@@ -34,6 +34,8 @@ import {
 } from './geometry-editor.utils';
 import { AdminTransitRoute, RouteDirection } from './transit.models';
 import { TransitService } from './transit.service';
+import { MapPlace, MapPlaceSearch, placeCamera } from './map-place-search';
+import { PlaceLabelField } from './place-label-field';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 
@@ -50,7 +52,7 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
 
 @Component({
   selector: 'app-geometry-editor-page',
-  imports: [ReactiveFormsModule, DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, PageHeader, PageState],
+  imports: [ReactiveFormsModule, DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, PageHeader, PageState, MapPlaceSearch, PlaceLabelField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './geometry-editor.page.html',
   styleUrl: './geometry-editor.page.scss',
@@ -114,6 +116,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private map: Map | null = null;
   private mapReady = false;
+  private pendingPlace: MapPlace | null = null;
   private markers: Marker[] = [];
 
   @ViewChild('mapHost')
@@ -144,7 +147,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     this.markers.forEach((marker) => marker.remove());
     this.markers = [];
     this.map?.remove();
-    this.map = null; this.mapReady = false;
+    this.map = null; this.mapReady = false; this.pendingPlace = null;
   }
 
   hasUnsavedChanges(): boolean {
@@ -232,6 +235,25 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   protected fit(): void { this.renderMap(true); }
+
+  protected focusPlace(place: MapPlace): void {
+    if (this.saving() || !placeCamera(place)) return;
+    this.drawing.set(false);
+    if (!this.mapReady) { this.pendingPlace = place; return; }
+    const map = this.map;
+    if (!map) return;
+    const camera = placeCamera(place)!;
+    if ('bounds' in camera) map.fitBounds(camera.bounds, { padding: 40, maxZoom: 17, duration: 700 });
+    else map.flyTo({ ...camera, speed: 1.4 });
+  }
+
+  private onMapReady(): void {
+    const place = this.pendingPlace;
+    this.pendingPlace = null;
+    this.mapReady = true;
+    this.renderMap(!place);
+    if (place) this.focusPlace(place);
+  }
 
   protected nudgeSelected(longitudeDelta: number, latitudeDelta: number): void {
     const current = this.selectedPosition();
@@ -437,8 +459,8 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       map.on('error', () => {
         if (this.map === map) this.mapProblem.set('Basemap or map resources unavailable. Verify street alignment before saving; precise coordinates and GeoJSON import remain available.');
       });
-      map.on('style.load', () => { this.mapReady = true; this.renderMap(true); });
-      map.on('load', () => { this.mapReady = true; clearTimeout(this.mapFallbackTimer); this.renderMap(true); });
+      map.on('style.load', () => this.onMapReady());
+      map.on('load', () => { clearTimeout(this.mapFallbackTimer); if (!this.mapReady) this.onMapReady(); });
       this.mapFallbackTimer = setTimeout(() => {
         if (this.map !== map || map.isStyleLoaded()) return;
         this.mapProblem.set('Basemap unavailable. The blank geometry canvas remains usable; use surveyed coordinates or import and verify street alignment before saving.');

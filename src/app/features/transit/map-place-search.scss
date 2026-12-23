@@ -1,0 +1,5 @@
+:host { display: block; min-width: 0; }
+mat-form-field { width: 100%; }
+.status, .attribution { margin: 4px 0 0; color: var(--vr-text-secondary); font: var(--mat-sys-body-small); }
+.status:empty { display: none; }
+.attribution a { color: var(--vr-primary); }

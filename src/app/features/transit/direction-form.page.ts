@@ -43,6 +43,7 @@ import {
   UpdateDirectionInput,
 } from './transit.models';
 import { TransitService } from './transit.service';
+import { PlaceLabelField } from './place-label-field';
 import { statusChangeConfirmation } from './transit-confirmations';
 import { cancelTransitDialog, TransitDialogData } from './transit-dialog';
 
@@ -67,6 +68,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
     RouterLink,
     ModalForm,
     NgTemplateOutlet,
+    PlaceLabelField,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './direction-form.page.html',

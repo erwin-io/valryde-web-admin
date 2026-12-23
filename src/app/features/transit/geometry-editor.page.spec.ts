@@ -10,6 +10,7 @@ import { apiError, direction, transitRoute } from '../../../testing/fixtures';
 import { Position } from './geometry-editor.utils';
 import { GEOMETRY_MAP_ENABLED, GeometryEditorPage } from './geometry-editor.page';
 import { TransitService } from './transit.service';
+import { MapPlace } from './map-place-search';
 
 const LIST = '/api/admin/transit-routes';
 const PATCH = `/api/admin/route-directions/${direction().id}`;
@@ -113,6 +114,26 @@ describe('GeometryEditorPage', () => {
     page().redo();
     page().reset();
   }
+
+  it('focuses the whole selected place without editing or clearing the route draft', () => {
+    const editor = fixture.componentInstance as unknown as {
+      map: {fitBounds: ReturnType<typeof vi.fn>; flyTo: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>};
+      mapReady: boolean; focusPlace(place: MapPlace): void; drawing(): boolean;
+    };
+    editor.map = {fitBounds: vi.fn(), flyTo: vi.fn(), remove: vi.fn()};
+    editor.mapReady = true;
+    const original = page().positions();
+    editor.focusPlace({id:'osm:R:1', name:'Cebu City', label:'Cebu City', lat:10.3, lng:123.9,
+      viewport:{kind:'city',bounds:[123.8,10.2,124,10.4]}});
+    expect(editor.map.fitBounds).toHaveBeenCalledWith([[123.8,10.2],[124,10.4]], expect.objectContaining({padding:40}));
+    expect(editor.drawing()).toBe(false);
+    expect(page().positions()).toEqual(original);
+    expect(page().dirty()).toBe(false);
+    editor.focusPlace({id:'osm:N:1', name:'Parkmall', label:'Parkmall', lat:10.3, lng:123.9});
+    expect(editor.map.flyTo).toHaveBeenCalledWith(expect.objectContaining({center:[123.9,10.3],zoom:16}));
+    expect(page().positions()).toEqual(original);
+    http.expectNone(PATCH);
+  });
 
   it('tracks deterministic draft edits with undo and redo', () => {
     const original = page().positions();

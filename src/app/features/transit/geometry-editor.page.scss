@@ -7,6 +7,7 @@
 .section-heading h2 { margin:0; font:var(--mat-sys-title-medium); }
 .history-actions, .toolbar, .map-tools { display: flex; flex-wrap:wrap; align-items: center; gap: 8px; }
 .map-tools { padding:0 16px 8px; }
+.location-search { padding: 0 16px 16px; max-width: 560px; }
 .map-tools [aria-pressed="true"] { background:var(--mat-sys-secondary-container); color:var(--mat-sys-on-secondary-container); }
 .direction-fields { display:grid; gap:16px; margin:12px 0 24px; }
 .advanced { margin-block:16px; }
