@@ -11,21 +11,24 @@
           <dt>VALRYDE API</dt><dd>{{ status(result.api) }}</dd>
           <dt>Application database</dt><dd>{{ status(result.database) }}</dd>
           <dt>Tracking Bridge writer lease</dt><dd>{{ status(result.bridgeWriter) }}</dd>
-          <dt>Traccar REST probe</dt><dd>{{ status(result.traccarRest) }}</dd>
+          <dt>Traccar connection (Bridge-observed)</dt><dd>{{ status(result.traccarConnection) }}</dd>
+          <dt>Last Bridge heartbeat</dt><dd>{{ result.bridgeLastHeartbeatAt ? (result.bridgeLastHeartbeatAt | date:'medium') : 'Unknown' }}</dd>
+          <dt>Direct Traccar REST probe</dt><dd>{{ status(result.traccarRest) }}</dd>
           <dt>Checked at</dt><dd>{{ result.checkedAt | date:'medium' }}</dd>
           <dt>Physical GPS devices and client delivery</dt><dd>Not measured by this check</dd>
         </dl>
       }
     }
   }
-  <p>A valid writer lease is not proof of a physical tracker or WebSocket delivery. Traccar REST may be not configured in this environment.</p>
+  <p>Traccar connection status reflects the last fresh connection and reconciliation observed by the Bridge, not a direct server probe. An expired heartbeat gives unknown Traccar status. This does not certify a physical tracker or WebSocket delivery.</p>
   <button type="button" (click)="reloadHealth()" [disabled]="healthState() === 'loading' || healthState() === 'denied'">Refresh component health</button>
 </section>
 <section class="panel" aria-labelledby="report-title">
   <h2 id="report-title">Historical tracking report</h2>
+  <p>GPS history shows retained, genuine Bridge-created 60-second checkpoints. Gaps may occur; missing positions are not estimated. Full raw Traccar telemetry is excluded from MVP reports.</p>
   <form (submit)="$event.preventDefault(); submit()">
     <label>Report type <select [value]="kind()" (change)="kind.set($any($event.target).value)">
-      <option value="positions">GPS positions (24 hours maximum)</option><option value="events">Deviation / re-entry records (30 days maximum)</option>
+      <option value="positions">Sampled GPS history (24 hours maximum)</option><option value="events">Deviation / re-entry records (30 days maximum)</option>
     </select></label>
     <label>Jeepney <select [value]="jeepney()" (change)="jeepney.set($any($event.target).value)">
       <option value="">{{ kind() === 'positions' ? 'Choose vehicle' : 'All vehicles' }}</option>
@@ -40,14 +43,14 @@
   @switch (reportState()) {
     @case ('loading') { <p role="status">Loading report…</p> }
     @case ('denied') { <p role="alert">Report access denied.</p> }
-    @case ('unavailable') { <p role="alert">Report unavailable. GPS history requires a configured, reachable Traccar provider; no empty history is inferred from a failed request.</p> }
+    @case ('unavailable') { <p role="alert">Report unavailable. No empty history is inferred from a failed request. Try again when the application data is available.</p> }
     @case ('ready') {
       @if (query(); as q) {
         <p>Requested range: {{ q.from | date:'medium' }} to {{ q.to | date:'medium' }}.</p>
         @if (q.kind === 'positions') {
           @if (!positions().length) { <p>No GPS positions returned for this authorized vehicle and period.</p> }
           @else {
-            <div class="table-wrap"><table><caption>GPS history for {{ q.jeepneyId }}</caption>
+            <div class="table-wrap"><table><caption>Sampled GPS history for {{ q.jeepneyId }}</caption>
             <thead><tr><th scope="col">Fix time</th><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Speed (km/h)</th><th scope="col">Heading</th></tr></thead>
             <tbody>@for (p of positions(); track $index) { <tr><td>{{ p.fixTime | date:'medium' }}</td><td>{{ p.latitude }}</td><td>{{ p.longitude }}</td><td>{{ p.speedKph | number:'1.0-1' }}</td><td>{{ p.heading | number:'1.0-1' }}</td></tr> }</tbody>
             </table></div>

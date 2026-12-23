@@ -7,6 +7,7 @@ import { ComplianceEvent, EventPage } from '../deviations/deviation.model';
 export type ComponentStatus = 'READY' | 'NOT_READY' | 'NOT_CONFIGURED' | 'UNKNOWN';
 export interface ComponentHealth {
   checkedAt: string; api: 'READY'; database: ComponentStatus; bridgeWriter: ComponentStatus; traccarRest: ComponentStatus;
+  traccarConnection: ComponentStatus; bridgeLastHeartbeatAt: string | null;
 }
 export interface PositionRow {
   jeepneyId: string; latitude: number; longitude: number; fixTime: string; deviceTime: string; serverTime: string;
@@ -26,10 +27,14 @@ export function reportQuery(kind: ReportQuery['kind'], jeepneyId: string, from: 
 const statuses = ['READY', 'NOT_READY', 'NOT_CONFIGURED', 'UNKNOWN'];
 function verifiedHealth(value: ComponentHealth) {
   if (value?.api !== 'READY' || !Number.isFinite(Date.parse(value.checkedAt)) ||
-      ![value.database, value.bridgeWriter, value.traccarRest].every(status => statuses.includes(status))) {
+      ![value.database, value.bridgeWriter, value.traccarRest].every(status => statuses.includes(status)) ||
+      (value.traccarConnection !== undefined && !statuses.includes(value.traccarConnection)) ||
+      (value.bridgeLastHeartbeatAt != null && !Number.isFinite(Date.parse(value.bridgeLastHeartbeatAt)))) {
     throw new Error('Invalid health response');
   }
-  return value;
+  // During a rolling deployment an older API may omit the observation. Never infer connection health.
+  return { ...value, traccarConnection: value.traccarConnection ?? 'UNKNOWN',
+    bridgeLastHeartbeatAt: value.bridgeLastHeartbeatAt ?? null };
 }
 function validOffset(next: number | null, q: ReportQuery) {
   return next === null || (next === q.offset + REPORT_PAGE_SIZE && next <= (q.kind === 'positions' ? 12000 : 10000));

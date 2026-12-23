@@ -42,6 +42,34 @@ describe('Tracking reports and system health', () => {
     page().reloadHealth(); health(); await fixture.whenStable();
     expect(text()).toContain('Not ready'); expect(text()).toContain('Ready');
   });
+  it('reports fresh Bridge-observed connectivity and never infers it from an old direct probe', async () => {
+    const now = new Date().toISOString();
+    const read = (label: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('dt'))
+      .find(dt => dt.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
+    http.expectOne('/api/admin/system/component-health').flush({
+      api: 'READY', database: 'READY', bridgeWriter: 'READY', traccarRest: 'NOT_CONFIGURED',
+      traccarConnection: 'READY', checkedAt: now, bridgeLastHeartbeatAt: now,
+    });
+    await fixture.whenStable();
+    expect(read('Traccar connection (Bridge-observed)')).toBe('Ready');
+    expect(read('Direct Traccar REST probe')).toBe('Not configured');
+    expect(read('Last Bridge heartbeat')).not.toBe('Unknown');
+    page().reloadHealth();
+    http.expectOne('/api/admin/system/component-health').flush({
+      api: 'READY', database: 'READY', bridgeWriter: 'NOT_READY', traccarRest: 'NOT_CONFIGURED',
+      traccarConnection: 'UNKNOWN', checkedAt: now, bridgeLastHeartbeatAt: new Date(Date.now() - 60000).toISOString(),
+    });
+    await fixture.whenStable();
+    expect(read('Traccar connection (Bridge-observed)')).toBe('Unknown');
+    expect(read('Tracking Bridge writer lease')).toBe('Not ready');
+    page().reloadHealth();
+    http.expectOne('/api/admin/system/component-health').flush({
+      api: 'READY', database: 'READY', bridgeWriter: 'READY', traccarRest: 'READY', checkedAt: now,
+    });
+    await fixture.whenStable();
+    expect(read('Traccar connection (Bridge-observed)')).toBe('Unknown');
+    expect(read('Last Bridge heartbeat')).toBe('Unknown');
+  });
   it('shows successful position rows, exports only returned page then clears on provider outage', async () => {
     health(); page().jeepney.set(id); page().submit();
     const req = positionRequest();
