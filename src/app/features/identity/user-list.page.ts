@@ -27,6 +27,7 @@ import { finalize } from 'rxjs';
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { PublicUser, ROLES } from '../../core/auth/auth.models';
 import { PageHeader } from '../../shared/ui/page-header';
+import { TableFrame } from '../../shared/ui/table-frame';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { AdminUsersService } from './admin-users.service';
@@ -60,6 +61,7 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
     MatTooltipModule,
     PageHeader,
     PageState,
+    TableFrame,
     RouterLink,
     StatusBadge,
   ],

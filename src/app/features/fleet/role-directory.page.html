@@ -73,7 +73,7 @@
           <app-page-state kind="empty" [title]="'No ' + title().toLowerCase() + ' on this page'" />
         }
       }
-      <div class="table-wrap" [hidden]="entries().length === 0">
+      <app-table-frame [hidden]="entries().length === 0" [style.display]="entries().length === 0 ? 'none' : null">
         <table mat-table [dataSource]="entries()" [attr.aria-label]="title()">
           <ng-container matColumnDef="user">
             <th mat-header-cell *matHeaderCellDef>Name</th>
@@ -140,8 +140,7 @@
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
-        </table>
-      </div>
+        </table></app-table-frame>
       <mat-paginator
         [length]="total()"
         [pageIndex]="page() - 1"

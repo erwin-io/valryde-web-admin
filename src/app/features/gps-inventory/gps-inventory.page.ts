@@ -1,3 +1,6 @@
+import { MatButtonModule } from '@angular/material/button';
+import { MatTableModule } from '@angular/material/table';
+import { FilterPanel } from '../../shared/ui/filter-panel';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -29,7 +32,7 @@ type MappingView =
 
 @Component({
   selector: 'app-gps-inventory-page',
-  imports: [PageHeader, RouterLink],
+  imports: [FilterPanel, MatButtonModule, MatTableModule, PageHeader, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="GPS device inventory" description="VALRYDE installation records, saved device mappings and separate vehicle tracker status." />
@@ -44,22 +47,51 @@ type MappingView =
     @if (tracking(); as snapshot) { <p>Vehicle status snapshot: <time [attr.datetime]="snapshot.snapshotAt">{{ snapshot.snapshotAt }}</time></p> }
     <p>Device mapping is checked when you open a record. Tracker status belongs to the vehicle snapshot, not to the device serial number.</p>
     @if (!loadingRequests() && !requestError() && !requests().length) { <p>No GPS installations found.</p> }
+    <app-filter-panel [activeFilters]="activeFilters()" (clear)="clearFilters()">
+      <div class="controls">
+        <label>Search vehicle or request
+          <input type="search" [value]="query()" (input)="setQuery($any($event.target).value)" />
+        </label>
+        <label>Installation status
+          <select [value]="installation()" (change)="setInstallation($any($event.target).value)">
+            <option value="">All statuses</option>
+            @for (status of installOptions; track status) { <option [value]="status">{{ setupStatus[status].label }}</option> }
+          </select>
+        </label>
+      </div>
+    </app-filter-panel>
+    @if (!loadingRequests() && !requestError() && requests().length && !filteredRows().length) {
+      <p role="status">No installations match these filters.</p>
+    }
     @if (visibleRows().length) {
-      <table>
-        <caption>VALRYDE GPS installations</caption>
-        <thead><tr><th scope="col">Vehicle</th><th scope="col">Installation</th><th scope="col">Verification</th><th scope="col">Vehicle tracker</th><th scope="col">Record</th></tr></thead>
-        <tbody>
-          @for (row of visibleRows(); track row.id) {
-            <tr>
-              <th scope="row">{{ label(row.jeepneyId) }}</th>
-              <td>{{ setupStatus[row.status].label }}</td>
-              <td>{{ verificationStatus[row.verificationStatus].label }}</td>
-              <td>{{ trackerLabel(row.jeepneyId) }}</td>
-              <td><button type="button" (click)="inspect(row)" [attr.aria-label]="'View mapping for ' + label(row.jeepneyId)">View mapping</button></td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <div class="inventory-scroll" role="region" aria-label="GPS installations" tabindex="0">
+        <table mat-table [dataSource]="visibleRows()" aria-label="VALRYDE GPS installations">
+          <ng-container matColumnDef="vehicle">
+            <th mat-header-cell *matHeaderCellDef>Vehicle</th>
+            <td mat-cell *matCellDef="let row">{{ label(row.jeepneyId) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="installation">
+            <th mat-header-cell *matHeaderCellDef>Installation</th>
+            <td mat-cell *matCellDef="let row">{{ setupLabel(row) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="verification">
+            <th mat-header-cell *matHeaderCellDef>Verification</th>
+            <td mat-cell *matCellDef="let row">{{ verificationLabel(row) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="tracker">
+            <th mat-header-cell *matHeaderCellDef>Vehicle tracker</th>
+            <td mat-cell *matCellDef="let row">{{ trackerLabel(row.jeepneyId) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="record">
+            <th mat-header-cell *matHeaderCellDef>Record</th>
+            <td mat-cell *matCellDef="let row">
+              <button mat-button type="button" (click)="inspect(row)" [attr.aria-label]="'View mapping for ' + label(row.jeepneyId)">View mapping</button>
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        </table>
+      </div>
       <p>Page {{ currentPage() + 1 }} of {{ pageCount() }}</p>
       <button type="button" [disabled]="currentPage() === 0" (click)="page(-1)">Previous page</button>
       <button type="button" [disabled]="currentPage() + 1 >= pageCount()" (click)="page(1)">Next page</button>
@@ -90,7 +122,7 @@ type MappingView =
       </section>
     }
   `,
-  styles: `table { border-collapse: collapse; width: 100%; text-align: start; }
+  styles: `.inventory-scroll { overflow: auto; max-height: 60vh; border: 1px solid var(--vr-border); border-radius: 12px; } .inventory-scroll th { position: sticky; top: 0; z-index: 2; background: var(--vr-surface-muted); } .controls { display: flex; flex-wrap: wrap; gap: 1rem; } label { display: grid; gap: .35rem; } table { border-collapse: collapse; width: 100%; text-align: start; }
     caption { text-align: start; font-weight: 600; padding: .5rem; }
     th, td { padding: .6rem; border-bottom: 1px solid var(--vr-border); text-align: start; overflow-wrap: anywhere; }
     section { border: 1px solid var(--vr-border); padding: 1rem; margin-top: 1rem; }
@@ -115,8 +147,28 @@ export class GpsInventoryPage {
   protected readonly selected = signal<GpsSetupRequest | null>(null);
   protected readonly mapping = signal<MappingView | null>(null);
   protected readonly currentPage = signal(0);
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.requests().length / this.pageSize)));
-  protected readonly visibleRows = computed(() => this.requests().slice(this.currentPage() * this.pageSize, (this.currentPage() + 1) * this.pageSize));
+  protected readonly query = signal('');
+  protected readonly installation = signal<GpsSetupRequest['status'] | ''>('');
+  protected readonly installOptions = Object.keys(SETUP_STATUS) as GpsSetupRequest['status'][];
+  protected readonly columns = ['vehicle','installation','verification','tracker','record'];
+  protected readonly activeFilters = computed(() => [
+    ...(this.query().trim() ? ['Search: ' + this.query().trim()] : []),
+    ...(this.installation() ? ['Installation: ' + SETUP_STATUS[this.installation() as GpsSetupRequest['status']].label] : []),
+  ]);
+  protected readonly filteredRows = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    const status = this.installation();
+    return this.requests().filter(row => (!status || row.status === status) &&
+      (!query || [this.label(row.jeepneyId), row.jeepneyId, row.id].some(value => value.toLowerCase().includes(query))));
+  });
+  protected setQuery(query: string) { this.query.set(query); this.resetFilterPage(); }
+  protected setInstallation(status: GpsSetupRequest['status'] | '') { this.installation.set(status); this.resetFilterPage(); }
+  protected clearFilters() { this.query.set(''); this.installation.set(''); this.resetFilterPage(); }
+  protected setupLabel(row: GpsSetupRequest) { return this.setupStatus[row.status].label; }
+  protected verificationLabel(row: GpsSetupRequest) { return this.verificationStatus[row.verificationStatus].label; }
+  private resetFilterPage() { this.close(); this.currentPage.set(0); }
+  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize)));
+  protected readonly visibleRows = computed(() => this.filteredRows().slice(this.currentPage() * this.pageSize, (this.currentPage() + 1) * this.pageSize));
   private readonly trackers = computed(() => new Map(this.tracking()?.vehicles.map(v => [v.jeepneyId, v])));
 
   constructor() { this.reload(); }

@@ -1,6 +1,16 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatIconModule } from '@angular/material/icon';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatTableModule } from '@angular/material/table';
+import { FilterPanel } from '../../shared/ui/filter-panel';
+import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
+import { mergeOptions, trackingLabel, TrackingOption, TrackingOptions } from '../fleet/tracking-options';
 import { firstValueFrom, fromEvent, takeUntil, timeout } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { AuthService } from '../../core/auth/auth.service';
@@ -15,7 +25,7 @@ const stateFor = (err: unknown): State => err instanceof HttpErrorResponse
 
 @Component({
   selector: 'app-deviation-page',
-  imports: [PageHeader, DatePipe, DecimalPipe],
+  imports: [PageHeader, DatePipe, DecimalPipe, FilterPanel, TableEmpty, TableFrame, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatPaginatorModule, MatTableModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './deviation.page.html',
   styleUrl: './deviation.page.scss',
@@ -51,12 +61,45 @@ export class DeviationPage {
     !isCurrent(row, this.snapshotAt(), this.clock())).length);
   protected readonly onRouteCount = computed(() => this.filteredRows().filter(row =>
     isCurrent(row, this.snapshotAt(), this.clock()) && row.routeCompliance === 'ON_ROUTE').length);
-  protected readonly labelFor = computed(() => new Map(this.rows().map(row => [row.jeepneyId, row.plateNo])));
+  private readonly lookup = inject(TrackingOptions);
+  private readonly namedOperators = signal<TrackingOption[]>([]);
+  private readonly namedDirections = signal<TrackingOption[]>([]);
+  private readonly namedJeepneys = signal<TrackingOption[]>([]);
+  protected readonly operators = computed(() => mergeOptions(this.namedOperators(), [...this.rows().map(row => row.operatorId), this.operator()]));
+  protected readonly directions = computed(() => mergeOptions(this.namedDirections(), [...this.rows().map(row => row.directionId), this.direction()]));
+  protected readonly jeepneys = computed(() => mergeOptions([...this.namedJeepneys(), ...this.rows().map(row => ({
+    id: row.jeepneyId, label: row.plateNo,
+  }))], [this.jeepney()]));
+  protected readonly label = trackingLabel;
+  protected readonly currentColumns = ['plate', 'direction', 'distance', 'fix'];
+  protected readonly historyColumns = ['time', 'vehicle', 'direction', 'event', 'distance', 'corridor'];
+  protected readonly pageSize = signal(25);
+  private readonly currentPage = signal(0);
+  protected readonly currentPageIndex = computed(() => Math.min(this.currentPage(), Math.max(0, Math.ceil(this.currentRows().length / this.pageSize()) - 1)));
+  protected readonly currentPageRows = computed(() => this.currentRows().slice(this.currentPageIndex() * this.pageSize(), (this.currentPageIndex() + 1) * this.pageSize()));
+  protected readonly activeFilters = computed(() => [
+    this.operator() && 'Operator: ' + trackingLabel(this.operators(), this.operator()),
+    this.direction() && 'Direction: ' + trackingLabel(this.directions(), this.direction()),
+    this.jeepney() && 'Vehicle: ' + trackingLabel(this.jeepneys(), this.jeepney()),
+  ].filter(Boolean));
+  protected readonly currentFiltered = computed(() => !!(this.scope().operatorId || this.scope().directionId || this.plate().trim()));
+  protected currentPageChange(event: PageEvent) { this.pageSize.set(event.pageSize); this.currentPage.set(event.pageIndex); }
+  protected search(value: string) { this.plate.set(value); this.currentPage.set(0); }
+  protected resetFilters() { this.operator.set(''); this.direction.set(''); this.jeepney.set(''); this.apply(); }
   private readonly filteredRows = computed(() => this.rows().filter(row => row.plateNo.toLowerCase().includes(this.plate().trim().toLowerCase())));
   private readonly refreshHistory = signal(0);
   private readonly denied = signal(false);
 
   constructor() {
+    effect(onCleanup => {
+      const token = this.auth.token();
+      this.namedOperators.set([]); this.namedDirections.set([]); this.namedJeepneys.set([]);
+      if (!token) return;
+      const operator = this.lookup.operators().subscribe(options => this.namedOperators.set(options));
+      const direction = this.lookup.directions().subscribe(options => this.namedDirections.set(options));
+      const jeepney = this.lookup.jeepneys().subscribe(options => this.namedJeepneys.set(options));
+      onCleanup(() => { operator.unsubscribe(); direction.unsubscribe(); jeepney.unsubscribe(); });
+    });
     const realtime = new TrackingRealtime({
       apiBase: this.api, pageUrl: window.location.href, token: () => this.auth.token(),
       reconcile: async (_reason, abort) => {

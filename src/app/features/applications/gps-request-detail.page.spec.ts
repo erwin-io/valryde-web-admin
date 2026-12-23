@@ -27,7 +27,7 @@ describe('GpsRequestDetailPage', () => {
 
   async function open(request: Partial<GpsSetupRequest>, mapping: DeviceMapping | null = null) {
     confirm = true;
-    dialogOpen = vi.fn(() => ({ afterClosed: () => of(confirm) }));
+    dialogOpen = vi.fn(() => ({ afterClosed: () => of(confirm), close: vi.fn() }));
     TestBed.configureTestingModule({
       imports: [GpsRequestDetailPage],
       providers: [
@@ -84,11 +84,14 @@ describe('GpsRequestDetailPage', () => {
     await click('Approve installation');
     const req = http.expectOne(`${BASE}/status`);
     expect(req.request.body).toEqual({ status: 'APPROVED' });
+    expect(dialogOpen.mock.calls[1][1].disableClose).toBe(true);
+    const progressClose = dialogOpen.mock.results[1].value.close;
     req.flush({ request: gpsRequest({ id: ID, status: 'APPROVED' }) });
     await fixture.whenStable();
     flushLoad({ status: 'APPROVED' });
     await fixture.whenStable();
     expect(buttons()).toContain('Schedule installation');
+    expect(progressClose).toHaveBeenCalledOnce();
   });
 
   it('requires a reason to reject and sends it trimmed', async () => {

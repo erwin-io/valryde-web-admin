@@ -76,7 +76,7 @@
           <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
         </app-page-state>
       }
-      <div class="table-wrap" [hidden]="filtered().length === 0">
+      <app-table-frame [hidden]="filtered().length === 0" [style.display]="filtered().length === 0 ? 'none' : null">
         <table mat-table [dataSource]="dataSource" matSort aria-label="User accounts">
           <ng-container matColumnDef="user">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
@@ -125,7 +125,7 @@
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
         </table>
         <mat-paginator [pageSizeOptions]="[10, 25, 50]" [pageSize]="25" aria-label="Select page of user accounts" />
-      </div>
+      </app-table-frame>
     }
   }
 </section>

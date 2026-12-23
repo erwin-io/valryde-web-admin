@@ -2,7 +2,12 @@
   [title]="jeepney()?.plateNo ?? 'Jeepney'"
   description="Registration management and server-resolved route assignment."
   [breadcrumbs]="breadcrumbs()"
-/>
+>
+  @if (state() === 'ready' && jeepney(); as j) {
+    <app-fleet-management mode="edit-jeepney" [jeepney]="j" (saved)="load()" />
+    <app-fleet-management mode="assign-driver" [jeepney]="j" (saved)="load()" />
+  }
+</app-page-header>
 
 @switch (state()) {
   @case ('loading') {
@@ -66,7 +71,7 @@
         </dl>
       </section>
 
-      <app-fleet-management mode="edit-jeepney" [jeepney]="j" (saved)="load()" /> <app-fleet-management mode="assign-driver" [jeepney]="j" (saved)="load()" />
+
       <section class="panel details" aria-labelledby="route-title">
         <h2 id="route-title">Effective route</h2>
         @switch (routeState()) {

@@ -127,6 +127,8 @@
     list-item-leading-icon-size: 22px,
   ));
 
+  mat-nav-list { padding: 0 0 4px; }
+
   a[mat-list-item] {
     position: relative;
     border-radius: 0;
@@ -157,7 +159,11 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  padding-top: 12px;
+  margin: 8px 0 2px;
+  padding: 0 12px;
+  min-height: 24px;
+  height: auto;
+  line-height: 20px;
 }
 
 .rail-divider {

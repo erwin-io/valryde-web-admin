@@ -1,10 +1,17 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { EMPTY, finalize, of, switchMap } from 'rxjs';
+import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
+import { ModalForm } from '../../shared/ui/modal-form';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { toApiProblem } from '../../core/api/api-problem';
 import { FleetGroup, Jeepney, JEEPNEY_STATUS, GROUP_STATUS } from './fleet.models';
@@ -18,72 +25,72 @@ const bounded = (value: string, max: number) => value.trim().length > 0 && value
 /** Admin fleet mutations use the existing server-authorized contracts. No route changes. */
 @Component({
   selector: 'app-fleet-management',
-  imports: [FormsModule, MatButtonModule, RouterLink],
+  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, RouterLink, ModalForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="management">
-      @if (!opened()) {
-        <button mat-stroked-button type="button" (click)="open()">{{ title() }}</button>
-      } @else {
-        <h3>{{ title() }}</h3>
-        <form (ngSubmit)="submit()" #form="ngForm">
+    <button mat-flat-button type="button" (click)="open()" [disabled]="opened()">{{ title() }}</button>
+    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    <ng-template #editor>
+      <app-modal-form [title]="title()" [disabled]="!request()" [saving]="busy()" [error]="problem()"
+        (save)="submit()" (cancelled)="close()">
+        <div class="fields">
           @if (mode() === 'create-jeepney' || mode() === 'create-group') {
-            <label>Operator record ID {{ mode() === 'create-jeepney' ? '(optional)' : '' }}
-              <input name="operatorId" [(ngModel)]="operatorId" [required]="mode() === 'create-group'" />
-            </label>
-            <a routerLink="/fleet/operators">Find operator record ID</a>
+            <mat-form-field appearance="outline"><mat-label>Operator record ID {{ mode() === 'create-jeepney' ? '(optional)' : '' }}</mat-label>
+              <input matInput name="operatorId" [(ngModel)]="operatorId" [required]="mode() === 'create-group'" />
+            </mat-form-field>
+            <a routerLink="/fleet/operators" target="_blank">Find operator record ID</a>
           }
           @if (mode() === 'create-jeepney') {
-            <label>Plate number <input name="plateNo" [(ngModel)]="plateNo" required maxlength="32" /></label>
+            <mat-form-field appearance="outline"><mat-label>Plate number</mat-label><input matInput name="plateNo" [(ngModel)]="plateNo" required maxlength="32" /></mat-form-field>
           }
           @if (mode() === 'create-jeepney' || mode() === 'edit-jeepney') {
-            <label>Color hex <input name="colorHex" [(ngModel)]="colorHex" required maxlength="7" placeholder="#006644" /></label>
+            <mat-form-field appearance="outline"><mat-label>Color hex</mat-label><input matInput name="colorHex" [(ngModel)]="colorHex" required maxlength="7" placeholder="#006644" /></mat-form-field>
           }
           @if (mode() === 'create-group' || mode() === 'edit-group') {
-            <label>Group name <input name="name" [(ngModel)]="name" required maxlength="120" /></label>
+            <mat-form-field appearance="outline"><mat-label>Group name</mat-label><input matInput name="name" [(ngModel)]="name" required maxlength="120" /></mat-form-field>
           }
           @if (mode().startsWith('create-') || mode().startsWith('edit-')) {
-            <label>Description <textarea name="description" [(ngModel)]="description" maxlength="1000"></textarea></label>
+            <mat-form-field appearance="outline"><mat-label>Description</mat-label><textarea matInput name="description" [(ngModel)]="description" maxlength="1000"></textarea></mat-form-field>
           }
           @if (mode() === 'edit-jeepney' || mode() === 'edit-group') {
-            <label>Status <select name="status" [(ngModel)]="status" required>
+            <mat-form-field appearance="outline"><mat-label>Status</mat-label><mat-select name="status" [(ngModel)]="status" required>
               @for (item of (mode() === 'edit-jeepney' ? jeepneyStatuses : groupStatuses); track item[0]) {
-                <option [value]="item[0]">{{ item[1].label }}</option>
+                <mat-option [value]="item[0]">{{ item[1].label }}</mat-option>
               }
-            </select></label>
+            </mat-select></mat-form-field>
           }
           @if (mode() === 'assign-driver' || mode() === 'group-members') {
             @if (mode() === 'assign-driver' && !jeepney()?.operatorId) {
               <p role="status">This jeepney must belong to an operator before a driver can be assigned.</p>
             } @else {
-              <label>Action <select name="operation" [(ngModel)]="operation">
-                <option value="add">{{ mode() === 'assign-driver' ? 'Assign / replace driver' : 'Add member' }}</option>
-                <option value="remove">{{ mode() === 'assign-driver' ? 'Unassign active driver' : 'Remove member' }}</option>
-              </select></label>
+              <mat-form-field appearance="outline"><mat-label>Action</mat-label><mat-select name="operation" [(ngModel)]="operation">
+                <mat-option value="add">{{ mode() === 'assign-driver' ? 'Assign / replace driver' : 'Add member' }}</mat-option>
+                <mat-option value="remove">{{ mode() === 'assign-driver' ? 'Unassign active driver' : 'Remove member' }}</mat-option>
+              </mat-select></mat-form-field>
               @if (mode() === 'group-members') {
-                <label>Member type <select name="memberType" [(ngModel)]="memberType"><option value="drivers">Driver</option><option value="jeepneys">Jeepney</option></select></label>
+                <mat-form-field appearance="outline"><mat-label>Member type</mat-label><mat-select name="memberType" [(ngModel)]="memberType"><mat-option value="drivers">Driver</mat-option><mat-option value="jeepneys">Jeepney</mat-option></mat-select></mat-form-field>
               }
               @if (mode() === 'group-members' || operation === 'add') {
-                <label>Business record ID <input name="memberId" [(ngModel)]="memberId" required /></label>
-                <a [routerLink]="memberType === 'jeepneys' && mode() === 'group-members' ? '/fleet/jeepneys' : '/fleet/drivers'">Find record ID</a>
+                <mat-form-field appearance="outline"><mat-label>Business record ID</mat-label><input matInput name="memberId" [(ngModel)]="memberId" required /></mat-form-field>
+                <a [routerLink]="memberType === 'jeepneys' && mode() === 'group-members' ? '/fleet/jeepneys' : '/fleet/drivers'" target="_blank">Find record ID</a>
               }
               <p>{{ mode() === 'assign-driver' ? 'Assignment replaces existing assignments for this jeepney and driver. Both must belong to the same operator.' : 'Membership must belong to the group operator; the API will reject conflicting inherited routes.' }}</p>
             }
           }
-          @if (problem()) { <p role="alert">{{ problem() }}</p> }
-          <button mat-flat-button type="submit" [disabled]="busy() || form.invalid || !request()">Save</button>
-          <button mat-button type="button" (click)="opened.set(false)" [disabled]="busy()">Cancel</button>
-        </form>
-      }
-      @if (notice()) { <p role="status">{{ notice() }}</p> }
-    </section>
+        </div>
+      </app-modal-form>
+    </ng-template>
   `,
-  styles: `.management { margin-block: 12px; } form { display:grid; gap:12px; max-width:520px; } label{display:grid;gap:4px} input,select,textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--vr-border);padding:8px;border-radius:4px} h3{margin-top:0}`,
+  styles: `.fields { display:grid; gap:12px; min-width:0; } mat-form-field { width:100%; } p { margin:0; } :host { display:inline-block; }`,
 })
 export class FleetManagement {
   private readonly http = inject(HttpClient);
   private readonly api = inject(API_BASE_URL);
   private readonly destroy = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
+  private readonly progress = inject(MutationProgress);
+  private readonly editor = viewChild.required<TemplateRef<unknown>>('editor');
+  private dialogRef?: MatDialogRef<unknown>;
   readonly mode = input.required<Mode>();
   readonly jeepney = input<Jeepney>();
   readonly group = input<FleetGroup>();
@@ -109,12 +116,21 @@ export class FleetManagement {
       'edit-group': 'Edit fleet group', 'assign-driver': 'Manage driver assignment', 'group-members': 'Manage membership' }[this.mode()];
   }
   protected open(): void {
+    if (this.opened()) return;
     const j = this.jeepney(), g = this.group();
     this.operatorId = ''; this.plateNo = ''; this.colorHex = j?.colorHex ?? '#006644';
     this.name = g?.name ?? ''; this.description = j?.description ?? g?.description ?? '';
     this.status = j?.status ?? g?.status ?? ''; this.memberId = ''; this.memberType = 'drivers'; this.operation = 'add';
     this.problem.set(''); this.notice.set(''); this.opened.set(true);
+    this.dialogRef = this.dialog.open(this.editor(), { width: '560px', maxWidth: '95vw', disableClose: true });
+    this.dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.opened.set(false));
   }
+  protected close(): void {
+    if (this.busy()) return;
+    this.dialogRef?.close();
+    this.opened.set(false);
+  }
+  constructor() { this.destroy.onDestroy(() => this.dialogRef?.close()); }
   protected request(): Mutation | null {
     const mode = this.mode(), j = this.jeepney(), g = this.group();
     const operator = this.operatorId.trim(), member = this.memberId.trim();
@@ -161,9 +177,23 @@ export class FleetManagement {
     const request = this.request();
     if (!request || this.busy()) return;
     this.busy.set(true); this.notice.set(''); this.problem.set('');
-    this.http.request(request.method, this.api+request.path, {body:request.body})
+    const removal = request.method === 'DELETE';
+    const replacement = this.mode() === 'assign-driver' && request.method === 'POST';
+    const statusChange = ['INACTIVE','REJECTED'].includes(request.body?.['status'] ?? '');
+    const destructive = removal || replacement || statusChange;
+    const target = this.jeepney()?.plateNo ?? this.group()?.name ?? 'selected record';
+    const confirmation: ConfirmDialogData = {
+      title: removal ? 'Remove assignment or membership?' : replacement ? 'Replace driver assignment?' : 'Confirm status change?',
+      message: removal ? 'Remove the selected relationship from ' + target + '?'
+        : replacement ? 'Assign this driver to ' + target + '? This replaces existing assignments for this jeepney and driver.'
+        : 'Change ' + target + ' to ' + this.status + '? This may affect operations.',
+      confirmLabel: removal ? 'Remove' : replacement ? 'Assign driver' : 'Update status', destructive: true,
+    };
+    const confirm = destructive ? this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data: confirmation }).afterClosed() : of(true);
+    confirm.pipe(switchMap(accepted => accepted ? this.progress.run(() =>
+      this.http.request(request.method, this.api+request.path, {body:request.body}), 'Saving fleet changes…') : EMPTY))
       .pipe(takeUntilDestroyed(this.destroy), finalize(()=>this.busy.set(false))).subscribe({
-        next:()=>{this.opened.set(false);this.notice.set('Saved. Refreshing server records.');this.saved.emit();},
+        next:()=>{this.dialogRef?.close();this.opened.set(false);this.notice.set('Saved. Refreshing server records.');this.saved.emit();},
         error:(error:unknown)=>{const p=toApiProblem(error);this.problem.set(p.status===409 ? 'Conflict: '+p.message : p.message);},
       });
   }

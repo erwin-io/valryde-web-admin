@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { apiError, user } from '../../../testing/fixtures';
 import { AuthService, NOT_ADMIN } from '../../core/auth/auth.service';
 import { SignInPage, signInMessage } from './sign-in.page';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 
 describe('SignInPage', () => {
   let fixture: ComponentFixture<SignInPage>;
@@ -102,6 +103,7 @@ describe('SignInPage', () => {
 
   it('indicates sign-in progress and prevents another submission while awaiting the API', async () => {
     setup();
+    const progress = vi.spyOn(TestBed.inject(MutationProgress), 'run');
     let resolveLogin!: (value: ReturnType<typeof user>) => void;
     login.mockReturnValue(new Promise<ReturnType<typeof user>>((resolve) => { resolveLogin = resolve; }));
     await fixture.whenStable();
@@ -118,6 +120,7 @@ describe('SignInPage', () => {
     expect(el().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
     form.dispatchEvent(new Event('submit'));
     expect(login).toHaveBeenCalledTimes(1);
+    expect(progress).toHaveBeenCalledWith(expect.any(Function), 'Signing in.');
     resolveLogin(user());
     await fixture.whenStable();
     expect(form.getAttribute('aria-busy')).toBe('false');

@@ -71,4 +71,26 @@ describe('GPS inventory', () => {
     expect(text()).not.toContain('No device has been mapped');
     expect(root().querySelector('a[href="/applications/gps/r2"]')).not.toBeNull();
   });
+
+  it('filters the sticky Material grid without querying or modifying mapping data', async () => {
+    http.expectOne(gps).flush({ requests: [first, second] });
+    http.expectOne(vehicles).flush(snapshot([{ jeepneyId: 'j1', plateNo: 'TEST-01', trackerStatus: 'ONLINE' }]));
+    await fixture.whenStable();
+    const toggle = root().querySelector<HTMLButtonElement>('app-filter-panel button');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    await fixture.whenStable();
+    const select = root().querySelector<HTMLSelectElement>('app-filter-panel select');
+    if (!select) throw new Error('Missing installation filter');
+    select.value = 'INSTALLED';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(root().querySelectorAll('tr[mat-row]').length).toBe(1);
+    expect(root().querySelectorAll('tr[mat-header-row] th').length).toBe(5);
+    expect(root().querySelector('.inventory-scroll[role=region]')).not.toBeNull();
+    toggle?.click();
+    await fixture.whenStable();
+    expect(root().querySelectorAll('tr[mat-row]').length).toBe(1);
+    http.expectNone(r => r.method !== 'GET' || r.url.includes('device-mapping'));
+  });
 });

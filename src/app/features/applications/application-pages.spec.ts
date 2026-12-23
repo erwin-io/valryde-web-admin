@@ -29,7 +29,7 @@ describe('vehicle application and GPS queues', () => {
 
   function create<T>(component: Type<T>): ComponentFixture<T> {
     confirm = true;
-    dialogOpen = vi.fn(() => ({ afterClosed: () => of(confirm) }));
+    dialogOpen = vi.fn(() => ({ afterClosed: () => of(confirm), close: vi.fn() }));
     TestBed.configureTestingModule({
       imports: [component],
       providers: [
@@ -136,11 +136,15 @@ describe('vehicle application and GPS queues', () => {
       await submit(f);
       const req = http.expectOne(`/api/admin/vehicle-applications/a1/review`);
       expect(req.request.body).toEqual({ decision: 'APPROVED' });
+      expect(dialogOpen.mock.calls[1][1].disableClose).toBe(true);
+      const progressClose = dialogOpen.mock.results[1].value.close;
+      expect(progressClose).not.toHaveBeenCalled();
       req.flush({ application: { ...pending, status: 'APPROVED' } });
       await f.whenStable();
       flushReview({ ...pending, status: 'APPROVED' });
       await f.whenStable();
       expect(text(f)).toContain('Approved');
+      expect(progressClose).toHaveBeenCalledOnce();
       expect((f.nativeElement as HTMLElement).querySelector('form')).toBeNull();
     });
 

@@ -2,11 +2,11 @@
   title="Jeepneys"
   description="Monitor and manage registered jeepneys and registration status."
   [breadcrumbs]="[{ label: 'Fleet Management' }, { label: 'Jeepneys' }]"
-/>
-
-<app-fleet-management mode="create-jeepney" (saved)="load()" />
+>
+  <app-fleet-management mode="create-jeepney" (saved)="load()" />
+</app-page-header>
 <section class="panel" aria-label="Jeepneys">
-  <div class="filters" role="search">
+  <app-filter-panel [activeFilters]="activeFilters()" (clear)="clearFilters()"><div class="filters" role="search">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
       <mat-label>Search plate or description</mat-label>
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
@@ -21,10 +21,7 @@
         }
       </mat-select>
     </mat-form-field>
-    @if (hasFilters()) {
-      <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
-    }
-  </div>
+    </div></app-filter-panel>
 
   @switch (state()) {
     @case ('loading') {
@@ -37,14 +34,7 @@
       <app-page-state kind="error" title="Jeepneys could not be loaded" [problem]="problem()" (retry)="load()" />
     }
     @default {
-      @if (jeepneys().length === 0) {
-        <app-page-state kind="empty" title="No jeepneys registered yet" />
-      } @else if (filtered().length === 0) {
-        <app-page-state kind="filtered-empty">
-          <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
-        </app-page-state>
-      }
-      <div class="table-wrap" [hidden]="filtered().length === 0">
+      <app-table-frame>
         <table mat-table [dataSource]="dataSource" matSort aria-label="Jeepneys">
           <ng-container matColumnDef="plateNo">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Plate</th>
@@ -81,9 +71,12 @@
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr *matNoDataRow><td [attr.colspan]="columns.length">
+            <app-table-empty [filtered]="hasFilters()" [message]="hasFilters() ? '' : 'No jeepneys registered yet'" />
+          </td></tr>
         </table>
         <mat-paginator [pageSizeOptions]="[10, 25, 50]" [pageSize]="25" aria-label="Select page of jeepneys" />
-      </div>
+      </app-table-frame>
     }
   }
 </section>

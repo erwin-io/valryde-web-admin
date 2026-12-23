@@ -22,6 +22,8 @@ import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
+import { FilterPanel } from '../../shared/ui/filter-panel';
+import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -36,6 +38,9 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
   selector: 'app-group-list-page',
   imports: [
     FleetManagement,
+    FilterPanel,
+    TableEmpty,
+    TableFrame,
     DatePipe,
     FormsModule,
     MatButtonModule,
@@ -76,6 +81,10 @@ export class GroupListPage {
     ),
   );
   protected readonly hasFilters = computed(() => !!(this.search().trim() || this.status()));
+  protected readonly activeFilters = computed(() => [
+    ...(this.search().trim() ? ['Search: ' + this.search().trim()] : []),
+    ...(this.status() ? ['Status: ' + this.status()] : []),
+  ]);
 
   protected readonly dataSource = new MatTableDataSource<FleetGroup>([]);
   private readonly paginator = viewChild(MatPaginator);

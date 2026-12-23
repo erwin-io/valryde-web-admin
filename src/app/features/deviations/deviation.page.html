@@ -1,63 +1,98 @@
 <app-page-header title="Route deviation monitoring" description="Current off-route vehicles and recorded deviation/re-entry events. Only fresh verified positions are treated as current." />
-<form class="filters" (submit)="$event.preventDefault(); apply()">
-  <label>Plate search (current list) <input type="search" [value]="plate()" (input)="plate.set($any($event.target).value)" /></label>
-  <label>Operator ID (optional) <input [value]="operator()" (input)="operator.set($any($event.target).value)" /></label>
-  <label>Direction ID (optional) <input [value]="direction()" (input)="direction.set($any($event.target).value)" /></label>
-  <label>Jeepney ID (history only) <input [value]="jeepney()" (input)="jeepney.set($any($event.target).value)" /></label>
-  <label>History from (local time) <input type="datetime-local" [value]="from()" (input)="from.set($any($event.target).value)" required /></label>
-  <label>History to (local time, exclusive) <input type="datetime-local" [value]="to()" (input)="to.set($any($event.target).value)" required /></label>
-  <button type="submit">Apply filters</button>
+<form (submit)="$event.preventDefault(); apply()">
+  <mat-form-field appearance="outline" class="plate-search">
+    <mat-label>Plate search (current list)</mat-label><mat-icon matPrefix>search</mat-icon>
+    <input matInput type="search" [value]="plate()" (input)="search($any($event.target).value)" />
+  </mat-form-field>
+  <app-filter-panel [activeFilters]="activeFilters()" (clear)="resetFilters()">
+    <div class="filters">
+      <mat-form-field appearance="outline"><mat-label>Operator</mat-label>
+        <mat-select [value]="operator()" (selectionChange)="operator.set($event.value)">
+          <mat-option value="">All operators</mat-option>
+          @for (option of operators(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Direction</mat-label>
+        <mat-select [value]="direction()" (selectionChange)="direction.set($event.value)">
+          <mat-option value="">All directions</mat-option>
+          @for (option of directions(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Jeepney (history only)</mat-label>
+        <mat-select [value]="jeepney()" (selectionChange)="jeepney.set($event.value)">
+          <mat-option value="">All vehicles</mat-option>
+          @for (option of jeepneys(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="actions"><button mat-flat-button type="submit">Apply filters</button></div>
+  </app-filter-panel>
 </form>
 @if (error()) { <p role="alert">{{ error() }}</p> }
 <section aria-labelledby="current-deviations">
   <h2 id="current-deviations">Current route deviations</h2>
   @switch (liveState()) {
-    @case ('loading') { <p role="status">Loading tracking snapshot…</p> }
+    @case ('loading') { <p role="status">Loading tracking snapshot.</p> }
     @case ('denied') { <p role="alert">Tracking access denied.</p> }
     @case ('unavailable') { <p role="alert">Current tracking is unavailable. No cached deviations are presented as current.</p> }
     @case ('too-large') { <p role="alert">Fleet scope is too large. Filter by operator or direction.</p> }
     @case ('ready') {
       <p>{{ currentRows().length }} off route · {{ onRouteCount() }} on route · {{ unknownCount() }} unavailable or unknown</p>
-      @if (!currentRows().length) { <p>No confirmed current deviations match the filters. Unavailable vehicles cannot be assessed.</p> }
-      @else {
-        <div class="table-scroll"><table>
-          <caption>Fresh off-route vehicles</caption><thead><tr><th scope="col">Plate</th><th scope="col">Direction</th><th scope="col">Distance from route</th><th scope="col">Last fix</th></tr></thead>
-          <tbody>@for (row of currentRows(); track row.jeepneyId) {
-            <tr><td>{{ row.plateNo }}</td><td>{{ row.directionId ?? 'Unknown' }}</td>
-              <td>{{ row.deviationDistanceM === null ? 'Unknown' : ((row.deviationDistanceM | number:'1.0-1') + ' m') }}</td>
-              <td>{{ row.position?.fixTime | date:'medium' }}</td></tr>
-          }</tbody>
-        </table></div>
-      }
+      @if (!currentRows().length) { <p>Unavailable vehicles cannot be assessed.</p> }
     }
   }
+  <app-table-frame>
+    <table mat-table [dataSource]="currentPageRows()" aria-label="Fresh off-route vehicles">
+      <ng-container matColumnDef="plate"><th mat-header-cell *matHeaderCellDef>Plate</th><td mat-cell *matCellDef="let row">{{ row.plateNo }}</td></ng-container>
+      <ng-container matColumnDef="direction"><th mat-header-cell *matHeaderCellDef>Direction</th><td mat-cell *matCellDef="let row">{{ label(directions(), row.directionId) }}</td></ng-container>
+      <ng-container matColumnDef="distance"><th mat-header-cell *matHeaderCellDef>Distance from route</th><td mat-cell *matCellDef="let row">{{ row.deviationDistanceM === null ? 'Unknown' : ((row.deviationDistanceM | number:'1.0-1') + ' m') }}</td></ng-container>
+      <ng-container matColumnDef="fix"><th mat-header-cell *matHeaderCellDef>Last fix</th><td mat-cell *matCellDef="let row">{{ row.position?.fixTime | date:'medium' }}</td></ng-container>
+      <tr mat-header-row *matHeaderRowDef="currentColumns"></tr><tr mat-row *matRowDef="let row; columns: currentColumns"></tr>
+      <tr *matNoDataRow><td [attr.colspan]="currentColumns.length">
+        @if (liveState() === 'ready') { <app-table-empty [filtered]="currentFiltered()" [message]="currentFiltered() ? 'No confirmed current deviations match the filters.' : 'No confirmed current deviations.'"/> }
+      </td></tr>
+    </table>
+    @if (liveState() === 'ready') {
+      <mat-paginator [length]="currentRows().length" [pageSize]="pageSize()" [pageIndex]="currentPageIndex()" [pageSizeOptions]="[25, 50, 100]" (page)="currentPageChange($event)" aria-label="Current deviations pages" />
+    }
+  </app-table-frame>
 </section>
 <section aria-labelledby="deviation-history">
   <h2 id="deviation-history">Recorded compliance events</h2>
   <p>Historical records are not a statement of current vehicle location.</p>
-  <button type="button" (click)="reload()" [disabled]="eventState() === 'loading' || eventState() === 'denied'">Refresh history</button>
+  <form class="filters history-filters" (submit)="$event.preventDefault(); apply()">
+    <mat-form-field appearance="outline"><mat-label>History from (local time)</mat-label><input matInput type="datetime-local" [value]="from()" (input)="from.set($any($event.target).value)" required /></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>History to (local time, exclusive)</mat-label><input matInput type="datetime-local" [value]="to()" (input)="to.set($any($event.target).value)" required /></mat-form-field>
+    <div class="actions">
+      <button mat-flat-button type="submit">Apply date range</button>
+      <button mat-stroked-button type="button" (click)="reload()" [disabled]="eventState() === 'loading' || eventState() === 'denied'"><mat-icon>refresh</mat-icon> Refresh history</button>
+    </div>
+  </form>
   @switch (eventState()) {
-    @case ('loading') { <p role="status">Loading events…</p> }
+    @case ('loading') { <p role="status">Loading events.</p> }
     @case ('denied') { <p role="alert">Event access denied.</p> }
-    @case ('ready') {
-      @if (events().length === 0) { <p>No recorded deviation or re-entry events in this range.</p> }
-      @else {
-        <div class="table-scroll"><table>
-          <caption>Historical deviation and re-entry events</caption>
-          <thead><tr><th scope="col">Time</th><th scope="col">Vehicle</th><th scope="col">Direction</th><th scope="col">Event</th><th scope="col">Distance</th><th scope="col">Corridor</th></tr></thead>
-          <tbody>@for (event of events(); track event.id) { <tr>
-            <td>{{ event.fixTime | date:'medium' }}</td><td>{{ labelFor().get(event.jeepneyId) ?? event.jeepneyId }}</td>
-            <td>{{ event.directionId }}</td><td>{{ event.type === 'ROUTE_DEVIATION' ? 'Deviation' : 'Re-entry' }}</td>
-            <td>{{ event.distanceM | number:'1.0-1' }} m</td><td>{{ event.corridorM }} m</td>
-          </tr>}</tbody>
-        </table></div>
-      }
-      <nav aria-label="Event history pages">
-        <button type="button" (click)="previous()" [disabled]="offset() === 0">Previous</button>
-        <span> Page {{ offset() / 50 + 1 }} </span>
-        <button type="button" (click)="page(nextOffset()!)" [disabled]="nextOffset() === null">Next</button>
-      </nav>
-    }
+    @case ('ready') {}
     @default { <p role="alert">Event history is unavailable. Try refreshing or changing the date range.</p> }
   }
+  <app-table-frame>
+    <table mat-table [dataSource]="events()" aria-label="Historical deviation and re-entry events">
+      <ng-container matColumnDef="time"><th mat-header-cell *matHeaderCellDef>Time</th><td mat-cell *matCellDef="let event">{{ event.fixTime | date:'medium' }}</td></ng-container>
+      <ng-container matColumnDef="vehicle"><th mat-header-cell *matHeaderCellDef>Vehicle</th><td mat-cell *matCellDef="let event">{{ label(jeepneys(), event.jeepneyId) }}</td></ng-container>
+      <ng-container matColumnDef="direction"><th mat-header-cell *matHeaderCellDef>Direction</th><td mat-cell *matCellDef="let event">{{ label(directions(), event.directionId) }}</td></ng-container>
+      <ng-container matColumnDef="event"><th mat-header-cell *matHeaderCellDef>Event</th><td mat-cell *matCellDef="let event">{{ event.type === 'ROUTE_DEVIATION' ? 'Deviation' : 'Re-entry' }}</td></ng-container>
+      <ng-container matColumnDef="distance"><th mat-header-cell *matHeaderCellDef>Distance</th><td mat-cell *matCellDef="let event">{{ event.distanceM | number:'1.0-1' }} m</td></ng-container>
+      <ng-container matColumnDef="corridor"><th mat-header-cell *matHeaderCellDef>Corridor</th><td mat-cell *matCellDef="let event">{{ event.corridorM }} m</td></ng-container>
+      <tr mat-header-row *matHeaderRowDef="historyColumns"></tr><tr mat-row *matRowDef="let row; columns: historyColumns"></tr>
+      <tr *matNoDataRow><td [attr.colspan]="historyColumns.length">
+        @if (eventState() === 'ready') { <app-table-empty message="No recorded deviation or re-entry events in this range."/> }
+      </td></tr>
+    </table>
+    @if (eventState() === 'ready') {
+      <nav aria-label="Event history pages">
+        <button mat-button type="button" (click)="previous()" [disabled]="offset() === 0"><mat-icon>chevron_left</mat-icon> Previous</button>
+        <span>Page {{ offset() / 50 + 1 }}</span>
+        <button mat-button type="button" (click)="page(nextOffset()!)" [disabled]="nextOffset() === null">Next <mat-icon iconPositionEnd>chevron_right</mat-icon></button>
+      </nav>
+    }
+  </app-table-frame>
 </section>

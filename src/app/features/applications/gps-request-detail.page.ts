@@ -1,3 +1,4 @@
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -80,6 +81,7 @@ export class GpsRequestDetailPage implements OnInit {
   protected readonly state = signal<LoadState>('loading');
   protected readonly problem = signal<ApiProblem | null>(null);
   protected readonly actionProblem = signal<{ action: Action; problem: ApiProblem } | null>(null);
+  private readonly progress = inject(MutationProgress);
   protected readonly saving = signal<Action | null>(null);
   protected readonly request = signal<GpsSetupRequest | null>(null);
   protected readonly jeepney = signal<Jeepney | null>(null);
@@ -302,7 +304,7 @@ export class GpsRequestDetailPage implements OnInit {
       .afterClosed()
       .pipe(
         filter((ok) => ok === true),
-        switchMap(() => write()),
+        switchMap(() => this.progress.run(write, 'Saving GPS installation…')),
         finalize(() => this.saving.set(null)),
         takeUntilDestroyed(this.destroyRef),
       )

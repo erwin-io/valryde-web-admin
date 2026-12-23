@@ -7,10 +7,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom, from } from 'rxjs';
 
 import { toApiProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { safeReturnUrl } from '../../core/auth/return-url';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 
 @Component({
   selector: 'app-sign-in-page',
@@ -28,6 +30,7 @@ import { safeReturnUrl } from '../../core/auth/return-url';
 })
 export class SignInPage {
   private readonly auth = inject(AuthService);
+  private readonly progress = inject(MutationProgress);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -54,7 +57,7 @@ export class SignInPage {
     this.error.set(null);
     try {
       const { email, password } = this.form.getRawValue();
-      await this.auth.login(email.trim(), password);
+      await firstValueFrom(this.progress.run(() => from(this.auth.login(email.trim(), password)), 'Signing in.'));
       const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
       await this.router.navigateByUrl(returnUrl);
     } catch (err) {

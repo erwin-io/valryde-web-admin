@@ -1,6 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatIconModule } from '@angular/material/icon';
+import { FilterPanel } from '../../shared/ui/filter-panel';
+import { mergeOptions, trackingLabel, TrackingOption, TrackingOptions } from './tracking-options';
 import * as maplibre from 'maplibre-gl';
 import { firstValueFrom, fromEvent, takeUntil, timeout } from 'rxjs';
 
@@ -12,7 +18,7 @@ import { filterVehicles, PH_BOUNDS, Vehicle, visiblePosition } from './live-trac
 
 @Component({
   selector: 'app-live-tracking-page',
-  imports: [DatePipe, PageHeader],
+  imports: [DatePipe, PageHeader, FilterPanel, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './live-tracking.page.html',
   styleUrl: './live-tracking.page.scss',
@@ -35,8 +41,17 @@ export class LiveTrackingPage {
   protected readonly operator = signal('');
   protected readonly direction = signal('');
   protected readonly status = signal('');
-  protected readonly operators = computed(() => this.options('operatorId'));
-  protected readonly directions = computed(() => this.options('directionId'));
+  private readonly lookup = inject(TrackingOptions);
+  private readonly namedOperators = signal<TrackingOption[]>([]);
+  private readonly namedDirections = signal<TrackingOption[]>([]);
+  protected readonly operators = computed(() => mergeOptions(this.namedOperators(), [...this.rows().map(row => row.operatorId), this.operator()]));
+  protected readonly directions = computed(() => mergeOptions(this.namedDirections(), [...this.rows().map(row => row.directionId), this.direction()]));
+  protected readonly activeFilters = computed(() => [
+    this.operator() && 'Operator: ' + trackingLabel(this.operators(), this.operator()),
+    this.direction() && 'Direction: ' + trackingLabel(this.directions(), this.direction()),
+    this.status() && 'Tracker: ' + this.status(),
+  ].filter(Boolean));
+  protected resetFilters() { this.operator.set(''); this.direction.set(''); this.status.set(''); }
   protected readonly vehicles = computed(() => {
     const now = this.clock();
     const published = this.published();
@@ -46,6 +61,14 @@ export class LiveTrackingPage {
   });
 
   constructor() {
+    effect(onCleanup => {
+      const token = this.auth.token();
+      this.namedOperators.set([]); this.namedDirections.set([]);
+      if (!token) return;
+      const operator = this.lookup.operators().subscribe(options => this.namedOperators.set(options));
+      const direction = this.lookup.directions().subscribe(options => this.namedDirections.set(options));
+      onCleanup(() => { operator.unsubscribe(); direction.unsubscribe(); });
+    });
     const realtime = new TrackingRealtime({
       apiBase: this.api, pageUrl: window.location.href, token: () => this.auth.token(),
       reconcile: async (_reason, abort) => {
@@ -94,9 +117,6 @@ export class LiveTrackingPage {
     this.state.set(state);
   }
 
-  private options(key: 'operatorId' | 'directionId') {
-    return [...new Set(this.rows().flatMap(v => v[key] ? [v[key]] : []))].sort();
-  }
 
   private createMap() {
     try {

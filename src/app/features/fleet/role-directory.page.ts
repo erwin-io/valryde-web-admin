@@ -24,6 +24,7 @@ import { Observable, Subscription } from 'rxjs';
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { UserStatus } from '../../core/auth/auth.models';
 import { PageHeader } from '../../shared/ui/page-header';
+import { TableFrame } from '../../shared/ui/table-frame';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { STATUS_PRESENTATION } from '../identity/user-presentation';
@@ -48,6 +49,7 @@ type Entry = OperatorEntry | DriverEntry;
     MatTableModule,
     PageHeader,
     PageState,
+    TableFrame,
     RouterLink,
     StatusBadge,
     OperatorLifecycle,

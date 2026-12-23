@@ -2,11 +2,11 @@
   title="Fleet groups"
   description="Monitor and manage operator fleet groups and their status."
   [breadcrumbs]="[{ label: 'Fleet Management' }, { label: 'Fleet groups' }]"
-/>
-
-<app-fleet-management mode="create-group" (saved)="load()" />
+>
+  <app-fleet-management mode="create-group" (saved)="load()" />
+</app-page-header>
 <section class="panel" aria-label="Fleet groups">
-  <div class="filters" role="search">
+  <app-filter-panel [activeFilters]="activeFilters()" (clear)="clearFilters()"><div class="filters" role="search">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
       <mat-label>Search name or description</mat-label>
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
@@ -20,10 +20,7 @@
         <mat-option value="INACTIVE">Inactive</mat-option>
       </mat-select>
     </mat-form-field>
-    @if (hasFilters()) {
-      <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
-    }
-  </div>
+    </div></app-filter-panel>
 
   @switch (state()) {
     @case ('loading') {
@@ -36,14 +33,7 @@
       <app-page-state kind="error" title="Fleet groups could not be loaded" [problem]="problem()" (retry)="load()" />
     }
     @default {
-      @if (groups().length === 0) {
-        <app-page-state kind="empty" title="No fleet groups yet" />
-      } @else if (filtered().length === 0) {
-        <app-page-state kind="filtered-empty">
-          <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
-        </app-page-state>
-      }
-      <div class="table-wrap" [hidden]="filtered().length === 0">
+      <app-table-frame>
         <table mat-table [dataSource]="dataSource" matSort aria-label="Fleet groups">
           <ng-container matColumnDef="name">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
@@ -67,9 +57,12 @@
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr *matNoDataRow><td [attr.colspan]="columns.length">
+            <app-table-empty [filtered]="hasFilters()" [message]="hasFilters() ? '' : 'No fleet groups yet'" />
+          </td></tr>
         </table>
         <mat-paginator [pageSizeOptions]="[10, 25, 50]" [pageSize]="25" aria-label="Select page of fleet groups" />
-      </div>
+      </app-table-frame>
     }
   }
 </section>

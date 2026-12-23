@@ -1,3 +1,4 @@
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -19,7 +20,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { filter, forkJoin, switchMap } from 'rxjs';
+import { filter, finalize, forkJoin, switchMap } from 'rxjs';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { PublicUser } from '../../core/auth/auth.models';
@@ -71,6 +72,7 @@ export class ApplicationReviewPage implements OnInit {
   protected readonly state = signal<LoadState>('loading');
   protected readonly problem = signal<ApiProblem | null>(null);
   protected readonly saveProblem = signal<ApiProblem | null>(null);
+  private readonly progress = inject(MutationProgress);
   protected readonly saving = signal(false);
   protected readonly application = signal<VehicleApplication | null>(null);
   protected readonly jeepney = signal<Jeepney | null>(null);
@@ -131,7 +133,7 @@ export class ApplicationReviewPage implements OnInit {
   protected submit(): void {
     this.saveProblem.set(null);
     const app = this.application();
-    if (!app) return;
+    if (!app || this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -152,15 +154,14 @@ export class ApplicationReviewPage implements OnInit {
             confirmLabel: 'Reject',
             destructive: true,
           };
+    this.saving.set(true);
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
       .afterClosed()
       .pipe(
         filter((ok) => ok === true),
-        switchMap(() => {
-          this.saving.set(true);
-          return this.applications.reviewApplication(app.id, decision, reviewNotes.trim() || undefined);
-        }),
+        switchMap(() => this.progress.run(() => this.applications.reviewApplication(app.id, decision, reviewNotes.trim() || undefined), 'Saving application decision…')),
+        finalize(() => this.saving.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({

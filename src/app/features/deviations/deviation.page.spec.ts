@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { vi } from 'vitest';
+import { of } from 'rxjs';
+import { TrackingOptions } from '../fleet/tracking-options';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { AuthService } from '../../core/auth/auth.service';
 import { DeviationPage } from './deviation.page';
@@ -16,7 +18,7 @@ describe('Deviation page', () => {
     const socket = new Socket();
     vi.stubGlobal('WebSocket', class { constructor() { return socket; } });
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
+      providers: [{ provide: TrackingOptions, useValue: { operators: () => of([]), directions: () => of([]), jeepneys: () => of([]) } }, provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
         { provide: AuthService, useValue: { token } }],
     });
     const fixture = TestBed.createComponent(DeviationPage);

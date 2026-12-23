@@ -32,7 +32,7 @@ html {
         plain-family: 'Roboto, "Segoe UI", Arial, sans-serif',
         brand-family: 'Roboto, "Segoe UI", Arial, sans-serif',
       ),
-      density: 0,
+      density: -1,
     )
   );
   @include mat.theme-overrides(
@@ -57,7 +57,7 @@ body {
   margin: 0;
   color: var(--vr-text);
   background: var(--vr-surface-muted);
-  font: var(--mat-sys-body-large);
+  font: var(--mat-sys-body-medium);
 }
 
 a {
