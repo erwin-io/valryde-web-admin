@@ -21,7 +21,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const generation = auth.sessionGeneration();
   const incorrectCurrentPassword = (error: HttpErrorResponse) =>
-    req.method === 'POST' && req.url === api + '/auth/me/change-password' &&
+    req.method === 'POST' && [api + '/auth/me/change-password', api + '/admin/users/administrators'].includes(req.url) &&
     error.status === 401 && toApiProblem(error).code === 'INVALID_CREDENTIALS';
 
   return next(withToken(req, auth.token())).pipe(

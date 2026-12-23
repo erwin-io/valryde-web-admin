@@ -1,0 +1,33 @@
+<app-modal-form title="Add administrator" submitLabel="Create administrator"
+  [saving]="saving()" [error]="error()" (cancelled)="close()" (save)="submit()">
+  <p class="notice">This account will have administrator access and its email will be marked verified automatically. No verification email will be sent.</p>
+  <div class="fields" [formGroup]="form">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Display name</mat-label>
+      <input matInput formControlName="displayName" required maxlength="120" autocomplete="off" />
+      <mat-error>Enter a display name up to 120 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Email address</mat-label>
+      <input matInput type="email" formControlName="email" required maxlength="254" autocomplete="off" />
+      <mat-error>{{ form.controls.email.hasError('duplicate') ? 'An account already uses this email.' : 'Enter a valid email address.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>New administrator password</mat-label>
+      <input matInput type="password" formControlName="password" required maxlength="128" autocomplete="new-password" />
+      <mat-hint>8–128 characters</mat-hint>
+      <mat-error>{{ passwordError(form.controls.password) }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Confirm new password</mat-label>
+      <input matInput type="password" formControlName="confirm" required maxlength="128" autocomplete="new-password" />
+      <mat-error>{{ form.controls.confirm.hasError('mismatch') ? 'Passwords do not match.' : 'Confirm the new password.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Your current password</mat-label>
+      <input matInput type="password" formControlName="currentPassword" required maxlength="128" autocomplete="current-password" />
+      <mat-hint>Confirm your authority to create an administrator.</mat-hint>
+      <mat-error>{{ passwordError(form.controls.currentPassword) }}</mat-error>
+    </mat-form-field>
+  </div>
+</app-modal-form>

@@ -5,6 +5,10 @@ import { Observable, map } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { PublicUser, Role, UserStatus } from '../../core/auth/auth.models';
 
+export interface CreateAdministrator {
+  displayName: string; email: string; password: string; currentPassword: string;
+}
+
 export interface AdminUserQuery { role?: Role; status?: UserStatus; q?: string; page: number; pageSize: number; }
 export interface AdminUserPage { users: PublicUser[]; pagination: { page: number; pageSize: number; total: number; totalPages: number }; }
 
@@ -23,6 +27,11 @@ export class AdminUsersService {
       }
       return body;
     }));
+  }
+
+  createAdministrator(input: CreateAdministrator): Observable<PublicUser> {
+    return this.http.post<{ user: PublicUser }>(`${this.api}/admin/users/administrators`, input)
+      .pipe(map(body => body.user));
   }
 
   detail(userId: string): Observable<PublicUser> {

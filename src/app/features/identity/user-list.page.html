@@ -2,7 +2,13 @@
   [title]="title()"
   description="Search and monitor accounts in this directory. Accounts with multiple roles appear in each applicable directory. Roles are read-only."
   [breadcrumbs]="[{ label: 'Identity & Access' }, { label: title() }]"
-/>
+>
+  @if (fixedRole() === 'ADMIN') {
+    <button mat-flat-button type="button" [disabled]="state() !== 'ready' || actionBusy()" (click)="addAdministrator()">
+      <mat-icon>person_add</mat-icon> Add administrator
+    </button>
+  }
+</app-page-header>
 
 @if (actionProblem(); as problem) {
   <div class="inline-alert" role="alert">

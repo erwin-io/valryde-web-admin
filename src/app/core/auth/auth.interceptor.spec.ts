@@ -77,6 +77,14 @@ describe('authInterceptor', () => {
     expect(auth.user()).not.toBeNull();
   });
 
+  it('does not refresh or log out for rejected administrator creation current password', async () => {
+    const result = firstValueFrom(client.post('/api/admin/users/administrators', {}));
+    http.expectOne('/api/admin/users/administrators').flush({ error: { code: 'INVALID_CREDENTIALS' } }, { status: 401, statusText: 'Unauthorized' });
+    await expect(result).rejects.toMatchObject({ status: 401 });
+    http.expectNone('/api/auth/refresh');
+    expect(auth.user()).not.toBeNull();
+  });
+
   it('still refreshes an expired bearer for password change, then passes incorrect current password through', async () => {
     const result = firstValueFrom(client.post('/api/auth/me/change-password', {}));
     http.expectOne('/api/auth/me/change-password').flush({ error: { code: 'SESSION_EXPIRED' } }, { status: 401, statusText: 'Unauthorized' });

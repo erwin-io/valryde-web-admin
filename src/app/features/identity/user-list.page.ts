@@ -13,6 +13,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -40,6 +42,7 @@ import {
   roleList,
 } from './user-presentation';
 import { UserStatusChange } from './user-status-change';
+import { CreateAdministratorDialog } from './create-administrator-dialog';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'denied';
 
@@ -72,6 +75,8 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
 })
 export class UserListPage {
   private readonly service = inject(AdminUsersService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private request?: Subscription;
@@ -175,6 +180,18 @@ export class UserListPage {
 
   protected clearFilters(): void {
     this.filters.set({ ...EMPTY_FILTERS, role: this.fixedRole() }); this.applyFilters();
+  }
+
+  protected addAdministrator(): void {
+    if (this.fixedRole() !== 'ADMIN' || this.state() !== 'ready' || this.actionBusy()) return;
+    this.actionBusy.set(true);
+    this.dialog.open<CreateAdministratorDialog, undefined, PublicUser>(CreateAdministratorDialog, {
+      width: '600px', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100dvh - 32px)',
+    }).afterClosed().pipe(finalize(() => this.actionBusy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe(user => {
+      if (!user || !user.id || this.fixedRole() !== 'ADMIN') return;
+      this.snackBar.open('Administrator created and marked verified.', 'Dismiss', { duration: 5000 });
+      this.clearFilters();
+    });
   }
 
   protected changeStatus(user: PublicUser): void {

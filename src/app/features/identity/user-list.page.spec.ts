@@ -208,6 +208,7 @@ describe('UserListPage', () => {
     first.flush(response([commuter, dual], 100000));
     await fixture.whenStable();
     expect(text()).toContain('Commuter accounts');
+    expect(text()).not.toContain('Add administrator');
     expect(text()).toContain('100000 matching accounts');
     expect(text()).toContain('Commuter, Driver');
     expect(el().querySelector('a[href="/identity/commuters/c1"]')).not.toBeNull();
@@ -238,6 +239,7 @@ describe('UserListPage', () => {
     const req = expectList(); expect(req.request.params.get('role')).toBe('ADMIN');
     req.flush(response([{ ...me, roles: ['ADMIN', 'COMMUTER'] }])); await fixture.whenStable();
     expect(text()).toContain('Admin accounts'); expect(text()).toContain('Administrator, Commuter');
+    expect(text()).toContain('Add administrator');
     expect(el().querySelector('tr.mat-mdc-row a')?.getAttribute('href')).toContain('/identity/admins/');
   });
 
