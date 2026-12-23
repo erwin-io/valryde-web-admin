@@ -42,6 +42,7 @@ export class SignInPage {
   protected readonly submitting = signal(false);
   protected readonly showPassword = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly passwordChanged = this.route.snapshot.queryParamMap.get('reason') === 'password-changed';
   protected readonly sessionExpired =
     this.route.snapshot.queryParamMap.get('reason') === 'session-expired';
 

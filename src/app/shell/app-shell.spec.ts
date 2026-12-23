@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 
 import { AuthService } from '../core/auth/auth.service';
+import { AdminProfileDialog } from '../features/auth/admin-profile-dialog';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { MutationProgress } from '../shared/ui/mutation-progress';
 import { user } from '../../testing/fixtures';
@@ -100,5 +101,14 @@ describe('AppShell navigation', () => {
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     await harness.navigateByUrl('/tracking/deviations');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  });
+  it('opens the self-profile modal from the account menu', async () => {
+    const harness = await RouterTestingHarness.create('/tracking');
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button.user-button')!.click();
+    harness.detectChanges();
+    const profile = Array.from(document.querySelectorAll<HTMLButtonElement>('button[mat-menu-item]'))
+      .find((button) => button.textContent?.includes('My profile'))!;
+    profile.click();
+    expect(open).toHaveBeenCalledWith(AdminProfileDialog, expect.objectContaining({ width: '480px' }));
   });
 });

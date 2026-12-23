@@ -116,8 +116,12 @@ describe('vehicle application and GPS queues', () => {
     function flushReview(app = pending, requests = [] as object[]) {
       http.expectOne(APPS).flush({ applications: [app, approved] });
       http.expectOne(JEEPS).flush({ jeepneys: [unit] });
-      http.expectOne(USERS).flush({ users: [operator] });
       http.expectOne(GPS).flush({ requests });
+      http.expectNone(USERS);
+      for (const lookup of http.match(req => req.url.startsWith(USERS + '/'))) {
+        const id = lookup.request.url.split('/').at(-1)!;
+        lookup.flush({ user: id === operator.id ? operator : user({ id }) });
+      }
     }
     const form = (f: ComponentFixture<ApplicationReviewPage>) =>
       (f.componentInstance as unknown as { form: { setValue(v: object): void } }).form;

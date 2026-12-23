@@ -1,0 +1,13 @@
+:host { display: block; min-width: 0; }
+.fields, .email, .security { display: grid; gap: 12px; min-width: 0; }
+.fields { gap: 20px; }
+.fields mat-form-field { width: 100%; min-width: 0; }
+.email, .security { align-items: start; justify-items: start; border-top: 1px solid var(--vr-border); padding-top: 16px; }
+.email strong { overflow-wrap: anywhere; }
+.label { font-size: 13px; color: var(--vr-text-secondary); }
+.description { margin: 0 0 12px; color: var(--vr-text-secondary); font-size: 14px; line-height: 1.5; }
+.email .description { margin: 0; }
+.verified, .loading { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.verified mat-icon { color: var(--vr-primary); font-size: 18px; width: 18px; height: 18px; }
+.success { margin: 0; color: var(--vr-primary); }
+.back { justify-self: start; }

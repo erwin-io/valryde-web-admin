@@ -1,0 +1,127 @@
+<app-page-header
+  title="Dashboard"
+  [description]="'Welcome, ' + (user()?.displayName ?? 'Administrator') + '. Review fleet operations and pending administrative work.'"
+/>
+
+<section class="summary-section" aria-labelledby="summary-title">
+  <div class="section-heading">
+    <div><h2 id="summary-title">Operational summary</h2><p>Registry totals and the latest authorized tracking snapshot.</p></div>
+    <button mat-stroked-button type="button" (click)="loadSummary()"><mat-icon aria-hidden="true">refresh</mat-icon>Refresh summary</button>
+  </div>
+  <div class="summary-panels">
+    <mat-card appearance="outlined" class="registry-panel">
+      <mat-card-content>
+        <div class="panel-heading"><span class="panel-icon"><mat-icon aria-hidden="true">directions_bus</mat-icon></span><div><h3>Fleet and transit registry</h3><p>Registered records</p></div></div>
+        @switch (registered().kind) {
+          @case ('ready') {
+            @if (registered(); as registry) {
+              @if (registry.kind === 'ready') {
+                <dl class="metrics registry-metrics">
+                  @for (row of registry.rows; track row.label) {
+                    <div class="metric registry-metric">
+                      <dt>{{ row.label }}</dt><dd>{{ row.count | number }}<span class="metric-icon" aria-hidden="true"><mat-icon>{{ metricVisuals[row.label].icon }}</mat-icon></span></dd>
+                    </div>
+                  }
+                </dl>
+              }
+            }
+          }
+          @case ('loading') { <div class="panel-state" role="status"><mat-icon aria-hidden="true">hourglass_top</mat-icon>Loading counts.</div> }
+          @case ('denied') { <div class="panel-state" role="alert"><mat-icon aria-hidden="true">lock_outline</mat-icon>This session cannot view these counts.</div> }
+          @case ('unavailable') { <div class="panel-state" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon>Counts are unavailable. Missing data is not zero.</div> }
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+</section>
+
+<div class="operations-grid">
+  <section aria-labelledby="tracking-title">
+    <mat-card appearance="outlined" class="operations-panel tracking-panel">
+      <mat-card-content>
+        <div class="panel-heading"><span class="panel-icon"><mat-icon aria-hidden="true">satellite_alt</mat-icon></span><div><h2 id="tracking-title">Tracking snapshot</h2><p>Tracker connectivity and vehicle positions</p></div></div>
+        @if (tracking(); as snapshot) {
+          @switch (snapshot.kind) {
+            @case ('ready') {
+              <dl class="metrics tracker-metrics">
+                @for (row of snapshot.rows; track row.label) {
+                  <div class="metric tracker-metric" [attr.data-tone]="metricVisuals[row.label].tone">
+                    <dt>{{ row.label }}</dt><dd>{{ row.count | number }}<span class="metric-icon" aria-hidden="true"><mat-icon>{{ metricVisuals[row.label].icon }}</mat-icon></span></dd>
+                  </div>
+                }
+              </dl>
+              @if (trackerDistribution().length) {
+                <div class="distribution" aria-hidden="true">
+                  @for (segment of trackerDistribution(); track segment.label) {
+                    <span [attr.data-tone]="segment.tone" [style.width.%]="segment.percent"></span>
+                  }
+                </div>
+                <p class="muted distribution-caption">Tracker connectivity distribution: online, offline and unknown.</p>
+              }
+              @if (snapshot.asOf; as time) {
+                <p class="snapshot-time"><mat-icon aria-hidden="true">schedule</mat-icon><span>As of {{ time | date:'medium' }}. This is not a live feed.</span></p>
+              }
+            }
+            @case ('loading') { <div class="panel-state" role="status"><mat-icon aria-hidden="true">hourglass_top</mat-icon>Loading counts.</div> }
+            @case ('denied') { <div class="panel-state" role="alert"><mat-icon aria-hidden="true">lock_outline</mat-icon>This session cannot view these counts.</div> }
+            @case ('unavailable') { <div class="panel-state" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon>Counts are unavailable. Missing data is not zero.</div> }
+          }
+        }
+        <div class="panel-links">
+          <a mat-button routerLink="/tracking"><mat-icon aria-hidden="true">map</mat-icon>Open live tracking</a>
+          <a mat-button routerLink="/system/reports/operations">View operational reports and readiness<mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon></a>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </section>
+  <section aria-labelledby="attention-title">
+    <mat-card appearance="outlined" class="operations-panel">
+      <mat-card-content>
+        <div class="panel-heading"><span class="panel-icon attention-icon"><mat-icon aria-hidden="true">notifications_active</mat-icon></span><div><h2 id="attention-title">Needs attention</h2><p>Review and progress the administrative queues</p></div>
+          @if (attentionState() === 'ready') { <span class="queue-total" [class.has-work]="pendingTotal() > 0">{{ pendingTotal() | number }} pending</span> }
+        </div>
+        @switch (attentionState()) {
+          @case ('loading') { <div class="panel-state" role="status"><mat-icon aria-hidden="true">hourglass_top</mat-icon>Checking pending work.</div> }
+          @case ('error') {
+            <div class="panel-state" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon><span>Pending work could not be loaded.<button mat-button type="button" (click)="loadAttention()">Try again</button></span></div>
+          }
+          @default {
+            <ul class="queue">
+              @for (item of attention(); track item.label) {
+                <li>
+                  <a class="queue-row" [routerLink]="item.route" [queryParams]="{ filter: item.filter }" [attr.aria-label]="item.count + ' ' + item.label">
+                    <span class="queue-icon" [class.has-work]="item.count > 0"><mat-icon aria-hidden="true">{{ item.icon }}</mat-icon></span>
+                    <span class="queue-copy"><strong>{{ item.label }}</strong><span>{{ item.action }}</span></span>
+                    <strong class="queue-count" [class.has-work]="item.count > 0">{{ item.count | number }}</strong>
+                    <mat-icon class="arrow" aria-hidden="true">chevron_right</mat-icon>
+                  </a>
+                </li>
+              }
+            </ul>
+            @if (pendingTotal() === 0) {
+              <p class="clear-queue"><mat-icon aria-hidden="true">check_circle</mat-icon>No pending work in these queues.</p>
+            }
+          }
+        }
+      </mat-card-content>
+    </mat-card>
+  </section>
+</div>
+
+<section aria-labelledby="tasks-title" class="shortcuts-section">
+  <div class="section-heading"><div><h2 id="tasks-title">Administrative shortcuts</h2><p>Jump directly to a management workspace.</p></div></div>
+  <div class="shortcut-groups">
+    @for (group of taskGroups; track group.label) {
+      <mat-card appearance="outlined" class="shortcut-group">
+        <mat-card-content>
+          <h3>{{ group.label }}</h3>
+          <ul class="shortcuts">
+            @for (item of group.items; track item.route) {
+              <li><a [routerLink]="item.route"><mat-icon aria-hidden="true">{{ item.icon }}</mat-icon><span>{{ item.label }}</span><mat-icon class="arrow" aria-hidden="true">chevron_right</mat-icon></a></li>
+            }
+          </ul>
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+</section>

@@ -13,10 +13,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, finalize } from 'rxjs';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
-import { PublicUser } from '../../core/auth/auth.models';
+import { PublicUser, Role } from '../../core/auth/auth.models';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -26,10 +27,10 @@ import { UserStatusChange } from './user-status-change';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 
-/** USER-02: composed from the Admin user list because Agent A has no user-detail endpoint. */
+/** USER-02: direct bounded Admin account lookup. */
 @Component({
   selector: 'app-user-detail-page',
-  imports: [DatePipe, MatButtonModule, MatIconModule, PageHeader, PageState, StatusBadge],
+  imports: [RouterLink, DatePipe, MatButtonModule, MatIconModule, PageHeader, PageState, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-detail.page.html',
   styleUrl: './identity.scss',
@@ -41,6 +42,12 @@ export class UserDetailPage {
   protected readonly statusChange = inject(UserStatusChange);
 
   readonly userId = input.required<string>();
+  readonly directoryRole = input<Role | ''>('');
+  private readonly route = inject(ActivatedRoute);
+  protected readonly title = computed(() => this.directoryRole() === 'ADMIN' ? 'Admin accounts' : this.directoryRole() === 'COMMUTER' ? 'Commuter accounts' : 'User accounts');
+  protected readonly listRoute = computed(() => this.directoryRole() === 'ADMIN' ? '/identity/admins' : this.directoryRole() === 'COMMUTER' ? '/identity/commuters' : '/identity/users');
+  protected readonly returnQuery = Object.fromEntries(['q', 'status', 'role', 'page', 'pageSize']
+    .flatMap(key => { const value = this.route.snapshot.queryParamMap.get(key); return value ? [[key, value]] : []; }));
 
   protected readonly statusPresentation = STATUS_PRESENTATION;
   protected readonly roleList = roleList;
@@ -51,13 +58,13 @@ export class UserDetailPage {
   protected readonly actionBusy = signal(false);
   protected readonly breadcrumbs = computed(() => [
     { label: 'Identity & Access' },
-    { label: 'User accounts', link: '/identity/users' },
+    { label: this.title(), link: this.listRoute() },
     { label: this.user()?.displayName ?? 'Account' },
   ]);
 
   constructor() {
     effect(() => {
-      this.userId();
+      this.userId(); this.directoryRole();
       untracked(() => this.load());
     });
   }
@@ -70,18 +77,19 @@ export class UserDetailPage {
     this.actionProblem.set(null);
     this.user.set(null);
     this.request = this.service
-      .list()
+      .detail(userId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (users) => {
-          const user = users.find((u) => u.id === userId) ?? null;
-          this.user.set(user);
-          this.state.set(user ? 'ready' : 'not-found');
+        next: (user) => {
+          const role = this.directoryRole();
+          const matches = user.id === userId && (!role || user.roles.includes(role));
+          this.user.set(matches ? user : null);
+          this.state.set(matches ? 'ready' : 'not-found');
         },
         error: (err: unknown) => {
           const problem = toApiProblem(err);
           this.problem.set(problem);
-          this.state.set(problem.status === 403 ? 'denied' : 'error');
+          this.state.set(problem.status === 404 ? 'not-found' : problem.status === 403 ? 'denied' : 'error');
         },
       });
   }

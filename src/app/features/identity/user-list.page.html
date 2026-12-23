@@ -1,7 +1,7 @@
 <app-page-header
-  title="User accounts"
-  description="Monitor every Valryde account and enable or disable sign-in access. Roles are assigned by the platform and cannot be changed here."
-  [breadcrumbs]="[{ label: 'Identity & Access' }, { label: 'User accounts' }]"
+  [title]="title()"
+  description="Search and monitor accounts in this directory. Accounts with multiple roles appear in each applicable directory. Roles are read-only."
+  [breadcrumbs]="[{ label: 'Identity & Access' }, { label: title() }]"
 />
 
 @if (actionProblem(); as problem) {
@@ -19,20 +19,21 @@
   </div>
 }
 
-<section class="panel" aria-label="User accounts">
+<section class="panel" [attr.aria-label]="title()">
   <div class="filters" role="search">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
       <mat-label>Search name or email</mat-label>
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
       <input
         matInput
-        type="search"
+        type="search" maxlength="254" (keydown.enter)="applyFilters()"
         [ngModel]="filters().search"
         (ngModelChange)="updateFilter('search', $event)"
       />
     </mat-form-field>
-        <app-filter-panel [activeFilters]="filterChips()" (clear)="clearFilters()">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <button mat-flat-button type="button" (click)="applyFilters()">Search / apply filters</button>
+    <app-filter-panel [activeFilters]="filterChips()" (clear)="clearFilters()">
+      @if (!fixedRole()) { <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Role</mat-label>
       <mat-select [ngModel]="filters().role" (ngModelChange)="updateFilter('role', $event)">
         <mat-option value="">All roles</mat-option>
@@ -40,7 +41,7 @@
           <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
         }
       </mat-select>
-    </mat-form-field>
+    </mat-form-field> }
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Status</mat-label>
       <mat-select [ngModel]="filters().status" (ngModelChange)="updateFilter('status', $event)">
@@ -50,14 +51,14 @@
       </mat-select>
     </mat-form-field>
     </app-filter-panel>
-    @if (hasFilters()) {
+    @if (hasFilters() || filters().search || filters().status || (!fixedRole() && filters().role)) {
       <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
     }
   </div>
 
   @switch (state()) {
     @case ('loading') {
-      <app-page-state kind="loading" title="Loading user accounts…" />
+      <app-page-state kind="loading" [title]="'Loading ' + title().toLowerCase() + '.'" />
     }
     @case ('denied') {
       <app-page-state kind="denied" [problem]="problem()" />
@@ -65,18 +66,19 @@
     @case ('error') {
       <app-page-state
         kind="error"
-        title="User accounts could not be loaded"
+        [title]="title() + ' could not be loaded'"
         [problem]="problem()"
         (retry)="load()"
       />
     }
     @default {
+      <p class="directory-summary" role="status">{{ total() }} matching accounts · newest first</p>
       <app-table-frame>
-        <table mat-table [dataSource]="dataSource" matSort aria-label="User accounts">
+        <table mat-table [dataSource]="users()" [attr.aria-label]="title()">
           <ng-container matColumnDef="user">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+            <th mat-header-cell *matHeaderCellDef>Name</th>
             <td mat-cell *matCellDef="let user">
-              <a class="primary-cell" [routerLink]="['/identity/users', user.id]">{{ user.displayName }}</a>
+              <a class="primary-cell" [routerLink]="[listRoute(), user.id]" [queryParams]="returnQuery()">{{ user.displayName }}</a>
               <span class="secondary-cell">{{ user.email }}</span>
             </td>
           </ng-container>
@@ -85,7 +87,7 @@
             <td mat-cell *matCellDef="let user">{{ roleList(user) }}</td>
           </ng-container>
           <ng-container matColumnDef="status">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+            <th mat-header-cell *matHeaderCellDef>Status</th>
             <td mat-cell *matCellDef="let user">
               @let status = statusOf(user);
               <app-status-badge [label]="status.label" [icon]="status.icon" [tone]="status.tone" />
@@ -98,7 +100,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="createdAt">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header class="optional">Created</th>
+            <th mat-header-cell *matHeaderCellDef class="optional">Created</th>
             <td mat-cell *matCellDef="let user" class="optional">{{ user.createdAt | date: 'mediumDate' }}</td>
           </ng-container>
           <ng-container matColumnDef="actions">
@@ -118,9 +120,9 @@
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
-          <tr *matNoDataRow><td [attr.colspan]="columns.length"><app-table-empty [filtered]="hasFilters()" [message]="hasFilters() ? 'No records match these filters' : 'No user accounts yet'" /></td></tr>
+          <tr *matNoDataRow><td [attr.colspan]="columns.length"><app-table-empty [filtered]="hasFilters()" [message]="hasFilters() ? 'No records match these filters' : 'No ' + title().toLowerCase() + ' yet'" /></td></tr>
         </table>
-        <mat-paginator [pageSizeOptions]="[10, 25, 50]" [pageSize]="25" aria-label="Select page of user accounts" />
+        <mat-paginator [length]="total()" [pageIndex]="page() - 1" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="pageSize()" (page)="changePage($event)" aria-label="Select page of user accounts" />
       </app-table-frame>
     }
   }
@@ -128,7 +130,7 @@
 
 <mat-menu #rowMenu="matMenu" xPosition="before">
   <ng-template matMenuContent let-user="user">
-    <a mat-menu-item [routerLink]="['/identity/users', user.id]">
+    <a mat-menu-item [routerLink]="[listRoute(), user.id]" [queryParams]="returnQuery()">
       <mat-icon>visibility</mat-icon> View details
     </a>
     @if (statusChange.canChange(user)) {

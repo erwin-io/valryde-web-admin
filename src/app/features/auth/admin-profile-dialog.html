@@ -1,0 +1,58 @@
+<app-modal-form
+  [title]="passwordMode() ? 'Change password' : 'My profile'"
+  [submitLabel]="passwordMode() ? 'Change password' : 'Save profile'"
+  [disabled]="!loaded() || loading() || (!passwordMode() && name.value.trim() === user()?.displayName)"
+  [saving]="saving()"
+  [error]="error()"
+  (save)="submit()"
+  (cancelled)="close()"
+>
+  @if (loading()) {
+    <div class="loading" role="status"><mat-spinner diameter="32" aria-label="Loading profile" /> Loading profile…</div>
+  } @else if (!loaded()) {
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  } @else if (passwordMode()) {
+    <p class="description">Changing your password signs you out of all sessions. Sign in again with your new password.</p>
+    <div class="fields" [formGroup]="passwords">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Current password</mat-label>
+        <input matInput type="password" formControlName="current" autocomplete="current-password" required />
+        <mat-error>{{ passwordError(passwords.controls.current, 'current password', 8) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>New password</mat-label>
+        <input matInput type="password" formControlName="next" autocomplete="new-password" required />
+        <mat-hint>12–128 characters</mat-hint>
+        <mat-error>{{ passwordError(passwords.controls.next, 'new password', 12) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Confirm new password</mat-label>
+        <input matInput type="password" formControlName="confirm" autocomplete="new-password" required />
+        <mat-error>{{ passwords.controls.confirm.hasError('mismatch') ? 'Passwords do not match.' : 'Confirm your new password.' }}</mat-error>
+      </mat-form-field>
+      <button mat-button type="button" class="back" (click)="showProfile()"><mat-icon>arrow_back</mat-icon> Back to profile</button>
+    </div>
+  } @else {
+    <div class="fields">
+      @if (saved()) {
+        <p class="success" role="status">Profile saved.</p>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Display name</mat-label>
+        <input matInput [formControl]="name" autocomplete="name" maxlength="120" required />
+        <mat-error>{{ name.hasError('required') ? 'Enter your display name.' : 'Use no more than 120 characters.' }}</mat-error>
+      </mat-form-field>
+      <div class="email">
+        <span class="label">Email address</span>
+        <strong>{{ user()?.email }}</strong>
+        <span class="verified"><mat-icon aria-hidden="true">verified</mat-icon> Verified</span>
+        <button mat-stroked-button type="button" disabled aria-describedby="email-unavailable">Change email</button>
+        <p class="description" id="email-unavailable">Email changes are unavailable until email delivery and current-credential verification are enabled.</p>
+      </div>
+      <div class="security">
+        <span class="label">Security</span>
+        <button mat-stroked-button type="button" (click)="showPasswordForm()"><mat-icon>lock</mat-icon> Change password</button>
+      </div>
+    </div>
+  }
+</app-modal-form>

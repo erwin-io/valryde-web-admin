@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { gpsRequest, vehicleApplication } from '../../../testing/application-fixtures';
 import { user } from '../../../testing/fixtures';
 import { AuthService } from '../../core/auth/auth.service';
+import { NAVIGATION } from '../../shell/navigation';
 import { DashboardPage } from './dashboard.page';
 
 describe('DashboardPage', () => {
@@ -109,6 +110,24 @@ describe('DashboardPage', () => {
     expect(host.textContent).not.toContain('Online trackers');
   });
 
+  it('preserves every administrative shortcut, particularly the full Jeepneys link', async () => {
+    await fixture.whenStable();
+    flushRegistry(); flushTracking();
+    http.expectOne('/api/vehicle-applications').flush({ applications: [] });
+    http.expectOne('/api/gps-setup-requests').flush({ requests: [] });
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('.shortcuts-section a'));
+    const expected = NAVIGATION.flatMap(group => group.items).filter(item => item.route !== '/dashboard');
+    expect(links.map(link => link.getAttribute('href'))).toEqual(expected.map(item => item.route));
+    const jeepneys = links.find(link => link.textContent?.includes('Jeepneys'));
+    expect(jeepneys?.getAttribute('href')).toBe('/fleet/jeepneys');
+    expect(host.querySelector('.queue-total')?.textContent).toContain('0 pending');
+    expect(host.textContent).toContain('No pending work in these queues.');
+    const segments = Array.from(host.querySelectorAll<HTMLElement>('.distribution span'));
+    expect(segments.map(segment => segment.getAttribute('data-tone'))).toEqual(['success', 'warning', 'neutral']);
+    expect(segments.map(segment => segment.style.width)).toEqual(['50%', '25%', '25%']);
+  });
   it('renders a loading status before data and a real zero only after a complete snapshot', async () => {
     await fixture.whenStable();
     const text = () => (fixture.nativeElement as HTMLElement).textContent;
@@ -123,6 +142,7 @@ describe('DashboardPage', () => {
     });
     await fixture.whenStable();
     expect(text()).toMatch(/Online trackers\s*0/);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.distribution')).toBeNull();
     expect(text()).toContain('This is not a live feed.');
     expect((fixture.nativeElement as HTMLElement).querySelector('.summary-panels .metric dt')?.textContent).toBe('Operators');
   });

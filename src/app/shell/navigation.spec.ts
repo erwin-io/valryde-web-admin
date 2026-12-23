@@ -37,7 +37,8 @@ describe('NAVIGATION', () => {
     ['/fleet/groups/123', '/fleet/groups'],
     ['/applications/vehicles/123', '/applications/vehicles'],
     ['/applications/gps/123', '/applications/gps'],
-    ['/identity/users/123', '/identity/users'],
+    ['/identity/admins/123', '/identity/admins'],
+    ['/identity/commuters/456', '/identity/commuters'],
     ['/system/reports/tracking', '/system/reports/tracking'],
   ])('selects exactly the owning menu entry for %s', (url, expected) => {
     expect(activeNavigation(url)?.route).toBe(expected);
@@ -46,5 +47,6 @@ describe('NAVIGATION', () => {
   it('does not activate partial segment lookalikes', () => {
     expect(activeNavigation('/tracking-other')).toBeUndefined();
     expect(activeNavigation('/fleet/jeepneys-import')).toBeUndefined();
+    expect(activeNavigation('/identity/users/123')).toBeUndefined(); // legacy generic deep link is not one of the scoped nav entries
   });
 });

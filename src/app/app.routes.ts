@@ -78,6 +78,11 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/applications/applications.routes').then((m) => m.APPLICATION_ROUTES),
       },
+
+        { path: 'identity/admins', title: 'Admin accounts | Valryde Admin', data: { directoryRole: 'ADMIN' }, loadComponent: () => import('./features/identity/user-list.page').then(m => m.UserListPage) },
+        { path: 'identity/admins/:userId', title: 'Admin account | Valryde Admin', data: { directoryRole: 'ADMIN' }, loadComponent: () => import('./features/identity/user-detail.page').then(m => m.UserDetailPage) },
+        { path: 'identity/commuters', title: 'Commuter accounts | Valryde Admin', data: { directoryRole: 'COMMUTER' }, loadComponent: () => import('./features/identity/user-list.page').then(m => m.UserListPage) },
+        { path: 'identity/commuters/:userId', title: 'Commuter account | Valryde Admin', data: { directoryRole: 'COMMUTER' }, loadComponent: () => import('./features/identity/user-detail.page').then(m => m.UserDetailPage) },
       {
         path: 'identity/users',
         title: 'User accounts · Valryde Admin',

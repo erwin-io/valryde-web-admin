@@ -42,7 +42,10 @@ export const NAVIGATION: NavGroup[] = [
   },
   {
     label: 'Identity & Access',
-    items: [{ label: 'User accounts', icon: 'manage_accounts', route: '/identity/users' }],
+    items: [
+      { label: 'Admin accounts', icon: 'admin_panel_settings', route: '/identity/admins' },
+      { label: 'Commuter accounts', icon: 'people', route: '/identity/commuters' },
+    ],
   },
   {
     label: 'System Administration',

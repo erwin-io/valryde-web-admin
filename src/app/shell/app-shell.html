@@ -33,6 +33,9 @@
         <strong>{{ current.displayName }}</strong>
         <span>{{ current.email }}</span>
       </div>
+      <button mat-menu-item type="button" (click)="openProfile()">
+        <mat-icon>person</mat-icon> My profile
+      </button>
       <button mat-menu-item type="button" (click)="signOut()">
         <mat-icon>logout</mat-icon> Sign out
       </button>

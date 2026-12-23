@@ -13,6 +13,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter, firstValueFrom, from, map, tap } from 'rxjs';
 
 import { AuthService } from '../core/auth/auth.service';
+import { AdminProfileDialog } from '../features/auth/admin-profile-dialog';
 import { ConfirmDialog, ConfirmDialogData } from '../shared/ui/confirm-dialog';
 import { MutationProgress } from '../shared/ui/mutation-progress';
 import { activeNavigation, NAVIGATION } from './navigation';
@@ -89,6 +90,11 @@ export class AppShell {
 
   protected navigated(): void {
     if (this.compact()) this.overlayOpen.set(false);
+  }
+
+  protected openProfile(): void {
+    if (this.signingOut || !this.user()) return;
+    this.dialog.open(AdminProfileDialog, { width: '480px', maxWidth: 'calc(100vw - 24px)', autoFocus: 'dialog', restoreFocus: true });
   }
 
   protected async signOut(): Promise<void> {

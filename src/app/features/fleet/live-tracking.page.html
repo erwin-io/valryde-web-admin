@@ -35,6 +35,20 @@
 }
 <p>Map legend: <strong>Green: current</strong> · <strong>Amber: last known, not live</strong>.</p>
 @if (mapIssue()) { <p role="status">Basemap unavailable. The fleet list below remains available.</p> }
+<section class="map-preferences" aria-label="Map view settings">
+  <div class="map-view-info">
+    <strong>Map view</strong>
+    @if (camera(); as view) {
+      <span aria-label="Current zoom">Zoom <b>{{ view.zoom.toFixed(2) }}</b></span>
+      <span aria-label="Current center">Center <b>{{ view.center[1].toFixed(4) }}°, {{ view.center[0].toFixed(4) }}°</b></span>
+    } @else { <span>Map camera unavailable</span> }
+  </div>
+  <div class="map-view-actions">
+    <button mat-stroked-button type="button" [disabled]="!canStoreView()" (click)="saveView()">Save current view as default</button>
+    <button mat-button type="button" [disabled]="!canResetView()" (click)="resetView()">Reset defaults</button>
+  </div>
+  <p class="map-view-note" role="status" aria-live="polite">{{ preferenceBusy() ? 'Checking map view settings…' : preferenceNotice() || 'Defaults are saved only in this browser for your account.' }}</p>
+</section>
 <div #map class="map" aria-label="Fleet positions map"></div>
 <section aria-labelledby="fleet-list">
   <h2 id="fleet-list">Fleet positions</h2>

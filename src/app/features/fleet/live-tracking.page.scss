@@ -3,3 +3,18 @@
 .plate-search { width: min(100%, 360px); margin-bottom: 16px; }
 .vehicles { padding-left: 1.25rem; }
 .vehicles li { margin-bottom: .6rem; overflow-wrap: anywhere; }
+
+.map-preferences { display: grid; gap: 12px; padding: 12px 16px; margin: 0 0 16px; box-sizing: border-box; border: 1px solid var(--vr-border); border-radius: 12px; background: var(--vr-surface); }
+.map-view-info, .map-view-actions { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; min-width: 0; }
+.map-view-info span, .map-view-note { color: var(--vr-text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.map-view-info b { font-variant-numeric: tabular-nums; color: var(--vr-text); font-weight: 500; }
+.map-view-actions button { min-height: 44px; max-width: 100%; white-space: normal; }
+.map-view-note { margin: 0; }
+@media (min-width: 960px) {
+  .map-preferences { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .map-view-note { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .map-view-actions { align-items: stretch; flex-direction: column; gap: 8px; }
+  .map-view-info > strong { flex-basis: 100%; }
+}

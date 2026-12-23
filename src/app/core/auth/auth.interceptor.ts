@@ -4,37 +4,45 @@ import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 
 import { API_BASE_URL } from '../api/api-config';
-import { AuthService } from './auth.service';
+import { toApiProblem } from '../api/api-problem';
+import { AuthService, SESSION_CHANGED } from './auth.service';
 
 const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout'];
 
-/**
- * Adds the bearer token to API calls. A 401 triggers one refresh-and-retry; if that fails the
- * session is cleared and the user returns to sign-in. 403 is left to the page (permission denied).
- */
+/** Refresh only genuine authentication failures, never a rejected current password. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const api = inject(API_BASE_URL);
 
-  if (!req.url.startsWith(api) || PUBLIC_AUTH_PATHS.some((p) => req.url.startsWith(api + p))) {
+  if (!req.url.startsWith(api + '/') || PUBLIC_AUTH_PATHS.some((p) => req.url === api + p)) {
     return next(req);
   }
 
+  const generation = auth.sessionGeneration();
+  const incorrectCurrentPassword = (error: HttpErrorResponse) =>
+    req.method === 'POST' && req.url === api + '/auth/me/change-password' &&
+    error.status === 401 && toApiProblem(error).code === 'INVALID_CREDENTIALS';
+
   return next(withToken(req, auth.token())).pipe(
     catchError((error: unknown) => {
-      if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
+      if (!(error instanceof HttpErrorResponse) || error.status !== 401 ||
+          incorrectCurrentPassword(error) || !auth.isCurrentSession(generation)) {
         return throwError(() => error);
       }
       return auth.refresh().pipe(
         catchError(() => {
-          auth.clear();
-          void router.navigate(['/sign-in'], {
-            queryParams: { returnUrl: router.url, reason: 'session-expired' },
-          });
+          if (auth.isCurrentSession(generation)) {
+            auth.clear();
+            void router.navigate(['/sign-in'], {
+              queryParams: { returnUrl: router.url, reason: 'session-expired' },
+            });
+          }
           return throwError(() => error);
         }),
-        switchMap((token) => next(withToken(req, token))),
+        switchMap((token) => auth.isCurrentSession(generation)
+          ? next(withToken(req, token))
+          : throwError(() => SESSION_CHANGED)),
       );
     }),
   );

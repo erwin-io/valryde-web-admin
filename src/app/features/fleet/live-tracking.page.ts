@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -15,10 +16,11 @@ import { AuthService } from '../../core/auth/auth.service';
 import { TrackingRealtime } from '../../core/tracking-realtime';
 import { PageHeader } from '../../shared/ui/page-header';
 import { filterVehicles, PH_BOUNDS, Vehicle, visiblePosition } from './live-tracking.model';
+import { MAP_DEFAULT_VIEW, MapView, MapViewPreferences, validatedMapView } from './map-view-preferences';
 
 @Component({
   selector: 'app-live-tracking-page',
-  imports: [DatePipe, PageHeader, FilterPanel, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule],
+  imports: [DatePipe, PageHeader, FilterPanel, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './live-tracking.page.html',
   styleUrl: './live-tracking.page.scss',
@@ -34,6 +36,15 @@ export class LiveTrackingPage {
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
   private readonly mapReady = signal(false);
   private map?: maplibre.Map;
+  private readonly preferenceStore = inject(MapViewPreferences);
+  private readonly rendered = signal(false);
+  private preferenceGeneration = 0;
+  private readonly preferenceAccount = computed(() => this.auth.user()?.id);
+  protected readonly camera = signal<MapView | null>(null);
+  protected readonly preferenceBusy = signal(true);
+  protected readonly preferenceNotice = signal('');
+  protected readonly canResetView = computed(() => !!this.preferenceAccount() && !this.preferenceBusy());
+  protected readonly canStoreView = computed(() => this.canResetView() && !!this.camera());
 
   protected readonly state = signal<'loading' | 'ready' | 'denied' | 'unavailable'>('loading');
   protected readonly mapIssue = signal(false);
@@ -107,9 +118,21 @@ export class LiveTrackingPage {
         properties: { current: row.locationStatus === 'CURRENT' },
       }] : []) });
     });
-    afterNextRender(() => this.createMap());
+    // The auth guard restores the account session before this route opens. If the account changes
+    // while mounted, immediately restore the new account's scope; stale IndexedDB callbacks are ignored.
+    effect(onCleanup => {
+      if (!this.rendered()) return;
+      const accountId = this.preferenceAccount();
+      const generation = ++this.preferenceGeneration;
+      this.preferenceBusy.set(true);
+      this.preferenceNotice.set('');
+      if (this.map) { try { this.applyCamera(MAP_DEFAULT_VIEW); } catch { this.mapIssue.set(true); } }
+      void this.restoreCamera(accountId, generation);
+      onCleanup(() => { ++this.preferenceGeneration; });
+    });
+    afterNextRender(() => this.rendered.set(true));
     const tick = setInterval(() => this.clock.set(Date.now()), 500);
-    this.destroy.onDestroy(() => { realtime.stop(); clearInterval(tick); this.map?.remove(); });
+    this.destroy.onDestroy(() => { ++this.preferenceGeneration; realtime.stop(); clearInterval(tick); this.map?.remove(); this.map = undefined; });
   }
 
   private clear(state: 'loading' | 'denied' | 'unavailable') {
@@ -118,16 +141,90 @@ export class LiveTrackingPage {
   }
 
 
-  private createMap() {
+  private async restoreCamera(accountId: string | undefined, generation: number): Promise<void> {
+    let view = MAP_DEFAULT_VIEW;
+    if (accountId) {
+      try {
+        const result = await this.preferenceStore.read(accountId);
+        if (generation !== this.preferenceGeneration) return;
+        if (result.kind === 'saved') view = result.view;
+        else if (result.kind === 'invalid') this.preferenceNotice.set('Saved map view was invalid. Using the default view.');
+      } catch {
+        if (generation !== this.preferenceGeneration) return;
+        this.preferenceNotice.set('Browser storage unavailable. Using the default map view.');
+      }
+    }
+    if (generation !== this.preferenceGeneration) return;
+    try {
+      if (this.map) this.applyCamera(view);
+      else this.createMap(view);
+    } catch { this.mapIssue.set(true); } finally {
+      if (generation === this.preferenceGeneration) this.preferenceBusy.set(false);
+    }
+  }
+
+  private syncCamera(): void {
+    if (!this.map) return;
+    const center = this.map.getCenter();
+    this.camera.set(validatedMapView({ center: [center.lng, center.lat], zoom: this.map.getZoom() }));
+  }
+
+  private applyCamera(view: MapView): void {
+    this.map?.jumpTo({ center: view.center, zoom: view.zoom });
+    this.syncCamera();
+  }
+
+  protected async saveView(): Promise<void> {
+    const accountId = this.preferenceAccount();
+    if (!accountId || !this.canStoreView()) return;
+    this.syncCamera(); // Capture the real camera, not rounded output or an earlier move event.
+    const view = this.camera();
+    if (!view) { this.preferenceNotice.set('This map view cannot be saved.'); return; }
+    const generation = this.preferenceGeneration;
+    this.preferenceBusy.set(true);
+    this.preferenceNotice.set('');
+    try {
+      await this.preferenceStore.save(accountId, view);
+      if (generation === this.preferenceGeneration) this.preferenceNotice.set('Default map view saved on this browser for your account.');
+    } catch {
+      if (generation === this.preferenceGeneration) this.preferenceNotice.set('Could not save the default map view. Browser storage is unavailable.');
+    } finally {
+      if (generation === this.preferenceGeneration) this.preferenceBusy.set(false);
+    }
+  }
+
+  protected async resetView(): Promise<void> {
+    const accountId = this.preferenceAccount();
+    if (!accountId || !this.canResetView()) return;
+    const generation = this.preferenceGeneration;
+    this.preferenceBusy.set(true);
+    this.preferenceNotice.set('');
+    try {
+      await this.preferenceStore.reset(accountId);
+      if (generation !== this.preferenceGeneration) return;
+      if (this.map) {
+        this.applyCamera(MAP_DEFAULT_VIEW);
+        this.preferenceNotice.set('Saved map view removed. Default Philippines view restored.');
+      } else this.preferenceNotice.set('Saved map view removed. The Philippines default will be used when the map loads.');
+    } catch {
+      if (generation === this.preferenceGeneration) this.preferenceNotice.set('Could not reset the default map view. Browser storage or the map is unavailable.');
+    } finally {
+      if (generation === this.preferenceGeneration) this.preferenceBusy.set(false);
+    }
+  }
+
+  private createMap(view: MapView) {
     try {
       maplibre.setWorkerUrl('/assets/maplibre/maplibre-gl-worker.mjs');
       const map = new maplibre.Map({
         container: this.mapElement().nativeElement, style: 'https://tiles.openfreemap.org/styles/liberty',
-        maxBounds: PH_BOUNDS, center: [122, 12], zoom: 5, attributionControl: false,
+        maxBounds: PH_BOUNDS, center: view.center, zoom: view.zoom, attributionControl: false,
         transformRequest: (url) => new URL(url, window.location.href).origin === 'https://tiles.openfreemap.org'
           ? { url, referrerPolicy: 'no-referrer', credentials: 'same-origin' } : { url },
       });
       this.map = map;
+      this.syncCamera();
+      map.on('moveend', () => this.syncCamera());
       map.addControl(new maplibre.AttributionControl({ compact: false }));
       map.addControl(new maplibre.NavigationControl(), 'top-right');
       map.on('error', () => this.mapIssue.set(true));

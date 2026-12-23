@@ -20,7 +20,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { filter, finalize, forkJoin, switchMap } from 'rxjs';
+import { catchError, filter, finalize, forkJoin, of, switchMap } from 'rxjs';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { PublicUser } from '../../core/auth/auth.models';
@@ -108,17 +108,26 @@ export class ApplicationReviewPage implements OnInit {
     forkJoin([
       this.applications.listApplications(),
       this.fleet.listJeepneys(),
-      this.users.list(),
       this.applications.listGpsRequests(),
     ])
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(switchMap(([apps, jeepneys, requests]) => {
+        const selected = apps.find(a => a.id === this.applicationId());
+        const lookup = (id: string | null | undefined) => id
+          ? this.users.detail(id).pipe(catchError((error: unknown) => {
+              if (toApiProblem(error).status === 404) return of(null);
+              throw error;
+            }))
+          : of(null);
+        return forkJoin({ apps: of(apps), jeepneys: of(jeepneys), requests: of(requests),
+          applicant: lookup(selected?.submittedByUserId), reviewer: lookup(selected?.reviewedByUserId) });
+      }), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ([apps, jeepneys, users, requests]) => {
+        next: ({ apps, jeepneys, requests, applicant, reviewer }) => {
           const app = apps.find((a) => a.id === this.applicationId()) ?? null;
           this.application.set(app);
           this.jeepney.set(jeepneys.find((j) => j.id === app?.jeepneyId) ?? null);
-          this.applicant.set(users.find((u) => u.id === app?.submittedByUserId) ?? null);
-          this.reviewer.set(users.find((u) => u.id === app?.reviewedByUserId) ?? null);
+          this.applicant.set(applicant);
+          this.reviewer.set(reviewer);
           this.gpsRequest.set(requests.find((r) => r.vehicleApplicationId === app?.id) ?? null);
           this.state.set(app ? 'ready' : 'not-found');
         },

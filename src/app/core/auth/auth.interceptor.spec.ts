@@ -69,4 +69,36 @@ describe('authInterceptor', () => {
     http.expectNone('/api/auth/refresh');
     expect(auth.user()).not.toBeNull();
   });
+  it('does not refresh or log out for wrong current password on the exact endpoint', async () => {
+    const result = firstValueFrom(client.post('/api/auth/me/change-password', {}));
+    http.expectOne('/api/auth/me/change-password').flush({ error: { code: 'INVALID_CREDENTIALS' } }, { status: 401, statusText: 'Unauthorized' });
+    await expect(result).rejects.toMatchObject({ status: 401 });
+    http.expectNone('/api/auth/refresh');
+    expect(auth.user()).not.toBeNull();
+  });
+
+  it('still refreshes an expired bearer for password change, then passes incorrect current password through', async () => {
+    const result = firstValueFrom(client.post('/api/auth/me/change-password', {}));
+    http.expectOne('/api/auth/me/change-password').flush({ error: { code: 'SESSION_EXPIRED' } }, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/refresh').flush(tokens(undefined, '2'));
+    const retry = http.expectOne('/api/auth/me/change-password');
+    expect(retry.request.headers.get('Authorization')).toBe('Bearer access-token-2');
+    retry.flush({ error: { code: 'INVALID_CREDENTIALS' } }, { status: 401, statusText: 'Unauthorized' });
+    await expect(result).rejects.toMatchObject({ status: 401 });
+    http.expectNone('/api/auth/refresh');
+    expect(auth.user()).not.toBeNull();
+  });
+
+  it('does not retry a prior account request after a session change', async () => {
+    const pending = firstValueFrom(client.get('/api/auth/me'));
+    const prior = http.expectOne('/api/auth/me');
+    auth.clear();
+    const second = auth.login('other@example.test', 'new password');
+    http.expectOne('/api/auth/login').flush(tokens(undefined, '2'));
+    await second;
+    prior.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    http.expectNone('/api/auth/refresh');
+    expect(auth.token()).toBe('access-token-2');
+  });
 });

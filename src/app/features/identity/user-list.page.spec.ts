@@ -57,12 +57,21 @@ describe('UserListPage', () => {
   const component = () => fixture.componentInstance as unknown as {
     changeStatus(u: typeof operator): void;
     updateFilter(key: string, value: string): void;
+    applyFilters(): void;
+    changePage(event: { pageIndex: number; pageSize: number }): void;
   };
 
+  const expectList = () => http.expectOne(req => req.url === '/api/admin/users');
+  const response = (users = [me, operator], total = users.length, page = 1, pageSize = 25) => ({
+    users, pagination: { total, page, pageSize, totalPages: Math.ceil(total / pageSize) },
+  });
   async function load(users = [me, operator]) {
     await fixture.whenStable();
     expect(text()).toContain('Loading user accounts');
-    http.expectOne('/api/admin/users').flush({ users });
+    const req = expectList();
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('pageSize')).toBe('25');
+    req.flush(response(users));
     await fixture.whenStable();
   }
 
@@ -78,6 +87,10 @@ describe('UserListPage', () => {
   it('distinguishes the filtered-empty state from no data', async () => {
     await load();
     component().updateFilter('search', 'nobody');
+    http.expectNone(req => req.url === '/api/admin/users');
+    component().applyFilters();
+    const request = expectList();
+    expect(request.request.params.get('q')).toBe('nobody'); request.flush(response([]));
     await fixture.whenStable();
     expect(text()).toContain('No records match these filters');
   });
@@ -97,7 +110,7 @@ describe('UserListPage', () => {
   it('shows a retryable error with the request ID', async () => {
     await fixture.whenStable();
     http
-      .expectOne('/api/admin/users')
+      .expectOne(req => req.url === '/api/admin/users')
       .flush(apiError('INTERNAL_ERROR', 'An unexpected error occurred', 'req-42'), {
         status: 500,
         statusText: 'Server Error',
@@ -107,7 +120,7 @@ describe('UserListPage', () => {
     expect(text()).toContain('req-42');
     el().querySelector<HTMLButtonElement>('app-page-state button')?.click();
     await fixture.whenStable();
-    http.expectOne('/api/admin/users').flush({ users: [operator] });
+    http.expectOne(req => req.url === '/api/admin/users').flush(response([operator]));
     await fixture.whenStable();
     expect(el().querySelectorAll('tr.mat-mdc-row').length).toBe(1);
   });
@@ -115,7 +128,7 @@ describe('UserListPage', () => {
   it('shows permission denied on 403', async () => {
     await fixture.whenStable();
     http
-      .expectOne('/api/admin/users')
+      .expectOne(req => req.url === '/api/admin/users')
       .flush(apiError('FORBIDDEN', 'Insufficient role'), { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable();
     expect(text()).toContain('You do not have permission to view this');
@@ -185,29 +198,53 @@ describe('UserListPage', () => {
     expect(el().querySelectorAll('tr.mat-mdc-row')[1].textContent).toContain('Active');
   });
 
-  it('monitors registered commuters with combined role, status and email filters', async () => {
-    const commuter = user({
-      id: '00000000-0000-4000-8000-0000000000cc', displayName: 'Cora Rider',
-      email: 'cora@example.test', roles: ['COMMUTER'], status: 'DISABLED',
-    });
-    const dualRole = user({
-      id: '00000000-0000-4000-8000-0000000000dd', displayName: 'Dan Dual Role',
-      email: 'dan@example.test', roles: ['COMMUTER', 'DRIVER'], status: 'ACTIVE',
-    });
-    await load([me, operator, commuter, dualRole]);
-    component().updateFilter('role', 'COMMUTER');
+  it('uses a fixed commuter directory, bounded server page and preserves dual roles', async () => {
+    const commuter = user({ id: 'c1', displayName: 'Cora Rider', email: 'cora@example.test', roles: ['COMMUTER'], status: 'DISABLED' });
+    const dual = user({ id: 'd1', displayName: 'Dan Dual Role', roles: ['COMMUTER', 'DRIVER'] });
+    fixture.componentRef.setInput('directoryRole', 'COMMUTER'); await fixture.whenStable();
+    const first = expectList();
+    expect(first.request.params.get('role')).toBe('COMMUTER');
+    expect(first.request.params.get('pageSize')).toBe('25');
+    first.flush(response([commuter, dual], 100000));
     await fixture.whenStable();
-    let rows = el().querySelectorAll('tr.mat-mdc-row');
-    expect([...rows].map(row => row.textContent)).toEqual([
-      expect.stringContaining('Cora Rider'), expect.stringContaining('Dan Dual Role'),
-    ]);
+    expect(text()).toContain('Commuter accounts');
+    expect(text()).toContain('100000 matching accounts');
+    expect(text()).toContain('Commuter, Driver');
+    expect(el().querySelector('a[href="/identity/commuters/c1"]')).not.toBeNull();
+    expect(el().querySelectorAll('tr.mat-mdc-row')).toHaveLength(2);
+    component().changePage({ pageIndex: 3999, pageSize: 25 });
+    const last = expectList();
+    expect(last.request.params.get('page')).toBe('4000');
+    expect(last.request.params.get('role')).toBe('COMMUTER');
+    last.flush(response([dual], 100000, 4000)); await fixture.whenStable();
+    expect(el().querySelectorAll('tr.mat-mdc-row')).toHaveLength(1);
+    component().updateFilter('role', 'ADMIN');
     component().updateFilter('status', 'DISABLED');
     component().updateFilter('search', '  CORA@EXAMPLE.TEST  ');
-    await fixture.whenStable();
-    rows = el().querySelectorAll('tr.mat-mdc-row');
-    expect(rows.length).toBe(1);
-    expect(rows[0].textContent).toContain('Disabled');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/identity/users/' + commuter.id);
-    http.expectNone(req => req.method !== 'GET');
+    http.expectNone(req => req.url === '/api/admin/users');
+    component().applyFilters();
+    const filtered = expectList();
+    expect(filtered.request.params.get('role')).toBe('COMMUTER');
+    expect(filtered.request.params.get('status')).toBe('DISABLED');
+    expect(filtered.request.params.get('q')).toBe('CORA@EXAMPLE.TEST');
+    expect(filtered.request.params.get('page')).toBe('1');
+    filtered.flush(response([commuter])); await fixture.whenStable();
+    expect(el().querySelectorAll('tr.mat-mdc-row')).toHaveLength(1);
+    expect(el().querySelector('tr.mat-mdc-row a')?.getAttribute('href')).toContain('/identity/commuters/c1');
+  });
+
+  it('scopes the separate Admin directory without hiding other roles', async () => {
+    fixture.componentRef.setInput('directoryRole', 'ADMIN'); await fixture.whenStable();
+    const req = expectList(); expect(req.request.params.get('role')).toBe('ADMIN');
+    req.flush(response([{ ...me, roles: ['ADMIN', 'COMMUTER'] }])); await fixture.whenStable();
+    expect(text()).toContain('Admin accounts'); expect(text()).toContain('Administrator, Commuter');
+    expect(el().querySelector('tr.mat-mdc-row a')?.getAttribute('href')).toContain('/identity/admins/');
+  });
+
+  it('cancels stale server responses when search changes', async () => {
+    await load(); component().updateFilter('search', 'old'); component().applyFilters();
+    const old = expectList(); component().updateFilter('search', 'new'); component().applyFilters();
+    expect(old.cancelled).toBe(true); expectList().flush(response([operator]));
+    await fixture.whenStable(); expect(text()).toContain('Omar Operator');
   });
 });

@@ -14,7 +14,7 @@ describe('Live tracking page authorization', () => {
   it('renders the primary search, optional Material filters closed, and keeps the map present', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
-        { provide: AuthService, useValue: { token: signal(null) } },
+        { provide: AuthService, useValue: { token: signal(null), user: signal(null) } },
         { provide: TrackingOptions, useValue: { operators: () => of([]), directions: () => of([]) } }],
     });
     const fixture = TestBed.createComponent(LiveTrackingPage);
@@ -44,7 +44,7 @@ describe('Live tracking page authorization', () => {
     vi.stubGlobal('WebSocket', class { constructor() { return socket; } });
     TestBed.configureTestingModule({
       providers: [{ provide: TrackingOptions, useValue: { operators: () => of([]), directions: () => of([]), jeepneys: () => of([]) } }, provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
-        { provide: AuthService, useValue: { token: auth } }],
+        { provide: AuthService, useValue: { token: auth, user: signal(null) } }],
     });
     TestBed.overrideComponent(LiveTrackingPage, { set: { template: '<div #map></div>{{ state() }} @for (v of vehicles(); track v.row.jeepneyId) { {{v.row.plateNo}} }' } });
     const fixture = TestBed.createComponent(LiveTrackingPage);

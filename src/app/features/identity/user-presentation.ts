@@ -21,7 +21,7 @@ export interface UserFilters {
 
 export const EMPTY_FILTERS: UserFilters = { search: '', role: '', status: '' };
 
-// shortcut: client-side filtering over the full list; switch to query params once Agent A paginates.
+// Pure presentation utility; the production directory uses server-side paginated queries.
 export function filterUsers(users: readonly PublicUser[], filters: UserFilters): PublicUser[] {
   const term = filters.search.trim().toLowerCase();
   return users.filter(

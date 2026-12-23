@@ -1,8 +1,9 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, Subscription, timeout } from 'rxjs';
@@ -35,6 +36,8 @@ interface AttentionItem {
   count: number;
   route: string;
   filter: string;
+  icon: string;
+  action: string;
 }
 
 /**
@@ -43,108 +46,17 @@ interface AttentionItem {
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [DatePipe, MatButtonModule, MatIconModule, PageHeader, RouterLink],
+  imports: [DatePipe, DecimalPipe, MatButtonModule, MatCardModule, MatIconModule, PageHeader, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-page-header
-      title="Dashboard"
-      [description]="'Signed in as ' + (user()?.displayName ?? '') + '. Choose an administrative task.'"
-    />
-    <section aria-labelledby="summary-title">
-      <div class="summary-head"><h2 id="summary-title">Operational summary</h2><button mat-stroked-button type="button" (click)="loadSummary()"><mat-icon aria-hidden="true">refresh</mat-icon>Refresh summary</button></div>
-      <div class="summary-panels">
-        @for (panel of [{title:'Fleet and transit registry', data:registered()}, {title:'Tracking snapshot', data:tracking()}]; track panel.title) {
-          <div class="summary-panel">
-            <h3>{{ panel.title }}</h3>
-            @switch (panel.data.kind) {
-              @case ('ready') {
-                <dl class="metrics">@for (row of panel.data.rows; track row.label) { <div class="metric"><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div> }</dl>
-                @if (panel.data.asOf; as time) { <p class="muted">As of {{ time | date:'medium' }}. This is not a live feed.</p> }
-              }
-              @case ('loading') { <p role="status">Loading counts…</p> }
-              @case ('denied') { <p role="alert">This session cannot view these counts.</p> }
-              @case ('unavailable') { <p role="alert">Counts are unavailable. Missing data is not zero.</p> }
-            }
-          </div>
-        }
-      </div>
-
-      <p class="muted"><a routerLink="/system/reports/operations">View operational reports and readiness.</a> · <a routerLink="/tracking">Open live tracking</a></p>
-    </section>
-    <section aria-labelledby="attention-title">
-      <h2 id="attention-title">Needs attention</h2>
-      @switch (attentionState()) {
-        @case ('loading') {
-          <p class="muted" role="status">Checking pending work…</p>
-        }
-        @case ('error') {
-          <p class="muted" role="alert">
-            Pending work could not be loaded.
-            <button mat-button type="button" (click)="loadAttention()">Try again</button>
-          </p>
-        }
-        @default {
-          <ul class="tasks">
-            @for (item of attention(); track item.label) {
-              <li>
-                <a
-                  [routerLink]="item.route"
-                  [queryParams]="{ filter: item.filter }"
-                  [attr.aria-label]="item.count + ' ' + item.label"
-                >
-                  <strong class="count">{{ item.count }}</strong>
-                  <span>{{ item.label }}</span>
-                </a>
-              </li>
-            }
-          </ul>
-        }
-      }
-    </section>
-    <section aria-labelledby="tasks-title">
-      <h2 id="tasks-title">Administrative shortcuts</h2>
-      <ul class="tasks">
-        @for (item of tasks; track item.route) {
-          <li>
-            <a [routerLink]="item.route">
-              <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-              <span>{{ item.label }}</span>
-            </a>
-          </li>
-        }
-      </ul>
-    </section>
-
-  `,
-  styles: `
-    section { margin-block: 1.5rem 2rem; }
-    h2 { font: var(--mat-sys-title-medium); margin: 0 0 .75rem; }
-    h3 { font: var(--mat-sys-title-small); margin: 0 0 .75rem; }
-    .summary-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
-    .summary-head h2 { margin: 0; }
-    .summary-panels, .tasks, .metrics { display: grid; gap: 1rem; margin: 0; }
-    .summary-panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); margin-bottom: 1rem; }
-    .tasks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); list-style: none; padding: 0; }
-    .metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); grid-auto-rows: 1fr; }
-    .summary-panel, .metric, .tasks a { border: 1px solid var(--vr-border); border-radius: .5rem; background: var(--vr-surface); }
-    .summary-panel { padding: 1rem; min-width: 0; }
-    .metric { padding: .75rem; display: flex; flex-direction: column-reverse; justify-content: center; gap: .25rem; }
-    .metric dt { color: var(--vr-text-secondary); font: var(--mat-sys-label-medium); }
-    .metric dd, .count { color: var(--mat-sys-primary); font: var(--mat-sys-headline-small); font-variant-numeric: tabular-nums; margin: 0; }
-    .tasks a { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 3.5rem; padding: .65rem .85rem; color: var(--vr-text); text-decoration: none; box-sizing: border-box; }
-    .tasks a:hover, .tasks a:focus-visible { border-color: var(--mat-sys-primary); }
-    .tasks mat-icon { color: var(--mat-sys-primary); flex-shrink: 0; }
-    .muted { color: var(--vr-text-secondary); max-width: 72ch; margin: .5rem 0 0; }
-  `,
+  templateUrl: './dashboard.page.html',
+  styleUrl: './dashboard.page.scss',
 })
 export class DashboardPage {
   private readonly applications = inject(ApplicationsService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly user = inject(AuthService).user;
-  protected readonly tasks = NAVIGATION.flatMap((group) => group.items).filter(
-    (item) => item.route !== '/dashboard',
-  );
+  protected readonly taskGroups = NAVIGATION.filter((group) => group.label !== null);
   protected readonly attentionState = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly attention = signal<AttentionItem[]>([]);
 
@@ -153,6 +65,28 @@ export class DashboardPage {
   private readonly api = inject(API_BASE_URL);
   protected readonly registered = signal<CountState>({ kind: 'loading' });
   protected readonly tracking = signal<CountState>({ kind: 'loading' });
+  protected readonly metricVisuals: Readonly<Record<string, { icon: string; tone: string }>> = {
+    Operators: { icon: 'business', tone: 'info' },
+    'Registered jeepneys': { icon: 'directions_bus', tone: 'info' },
+    'Transit routes': { icon: 'route', tone: 'info' },
+    'Online trackers': { icon: 'check_circle', tone: 'success' },
+    'Offline trackers': { icon: 'cloud_off', tone: 'warning' },
+    'Unknown tracker status': { icon: 'help_outline', tone: 'neutral' },
+    'Current positions': { icon: 'location_on', tone: 'info' },
+    'Off-route vehicles': { icon: 'warning_amber', tone: 'error' },
+  };
+  protected readonly trackerDistribution = computed(() => {
+    const snapshot = this.tracking();
+    if (snapshot.kind !== 'ready') return [];
+    const statuses = snapshot.rows.slice(0, 3);
+    const total = statuses.reduce((sum, row) => sum + row.count, 0);
+    return total > 0 ? statuses.map((row) => ({
+      label: row.label,
+      tone: this.metricVisuals[row.label].tone,
+      percent: row.count / total * 100,
+    })) : [];
+  });
+  protected readonly pendingTotal = computed(() => this.attention().reduce((sum, item) => sum + item.count, 0));
   private summaryRequests = new Subscription();
 
   protected loadSummary(): void {
@@ -211,24 +145,28 @@ export class DashboardPage {
           this.attention.set([
             {
               label: 'Vehicle applications awaiting review',
+              icon: 'assignment', action: 'Review applications',
               count: apps.filter((a) => a.status === 'PENDING').length,
               route: '/applications/vehicles',
               filter: 'PENDING',
             },
             {
               label: 'GPS requests awaiting approval',
+              icon: 'satellite_alt', action: 'Review requests',
               count: requests.filter((r) => r.status === 'PENDING').length,
               route: '/applications/gps',
               filter: 'PENDING',
             },
             {
               label: 'GPS installations to schedule',
+              icon: 'event', action: 'Schedule installation',
               count: requests.filter((r) => r.status === 'APPROVED').length,
               route: '/applications/gps',
               filter: 'APPROVED',
             },
             {
               label: 'Installations awaiting completion or verification',
+              icon: 'fact_check', action: 'Review installation status',
               count: requests.filter(
                 (r) => r.status === 'SCHEDULED' || (r.status === 'INSTALLED' && r.verificationStatus !== 'VERIFIED'),
               ).length,

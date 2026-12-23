@@ -3,6 +3,7 @@
   description="Account identity, roles, verification, and lifecycle. Roles are assigned by the platform and are read-only here."
   [breadcrumbs]="breadcrumbs()"
 >
+  <a mat-button [routerLink]="listRoute()" [queryParams]="returnQuery">Back to {{ title().toLowerCase() }}</a>
   @if (user(); as current) {
     @if (statusChange.canChange(current)) {
       <button mat-stroked-button type="button" [disabled]="actionBusy()" (click)="changeStatus(current)">

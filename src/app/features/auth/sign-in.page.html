@@ -10,6 +10,9 @@
     <h1 id="sign-in-title">Sign in</h1>
     <p class="hint" id="sign-in-description">Administrator access only.</p>
 
+    @if (passwordChanged && !error()) {
+      <p class="notice" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> Password changed. Sign in with your new password.</p>
+    }
     @if (sessionExpired && !error()) {
       <p class="notice" role="status">
         <mat-icon aria-hidden="true">schedule</mat-icon> Your session ended. Sign in again to continue.
