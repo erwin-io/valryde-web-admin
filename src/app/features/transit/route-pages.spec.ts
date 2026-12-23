@@ -33,11 +33,42 @@ describe('transit route pages', () => {
 
   const text = <T>(f: ComponentFixture<T>) => (f.nativeElement as HTMLElement).textContent ?? '';
   const rows = <T>(f: ComponentFixture<T>) =>
-    Array.from((f.nativeElement as HTMLElement).querySelectorAll('tr.mat-mdc-row')).map((r) => r.textContent ?? '');
+    Array.from((f.nativeElement as HTMLElement).querySelectorAll('tr.mat-mdc-row')).filter(r => !r.querySelector('app-table-empty')).map((r) => r.textContent ?? '');
 
   afterEach(() => http.verify());
 
   describe('RouteListPage', () => {
+    it('opens the create modal without leaving the grid, confirms dirty cancel, and refreshes only after success', async () => {
+      const f = create(RouteListPage);
+      await flush(f, { routes: [r10] });
+      const page = f.nativeElement as HTMLElement;
+      page.querySelector<HTMLAnchorElement>('a[href="/transit/routes/new"]')!.click();
+      await f.whenStable();
+      const modal = () => document.querySelector<HTMLElement>('app-route-form-page')!;
+      expect(modal().querySelector('app-modal-form')).not.toBeNull();
+      const input = modal().querySelector<HTMLInputElement>('[formcontrolname="routeCode"]')!;
+      input.value = 'NEW'; input.dispatchEvent(new Event('input'));
+      const button = (root: ParentNode, text: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === text)!;
+      button(modal(), 'Cancel').click();
+      await f.whenStable();
+      button(document.querySelector('app-confirm-dialog')!, 'Cancel').click();
+      await f.whenStable();
+      expect(input.value).toBe('NEW');
+      http.expectNone(LIST);
+      const name = modal().querySelector<HTMLInputElement>('[formcontrolname="publicName"]')!;
+      name.value = 'New route'; name.dispatchEvent(new Event('input'));
+      button(modal(), 'Create route').click();
+      await f.whenStable();
+      expect(document.querySelector('app-mutation-progress-dialog mat-progress-spinner')).not.toBeNull();
+      const req = http.expectOne({ method: 'POST', url: LIST });
+      req.flush({ route: transitRoute({ id: 'new-id', routeCode: 'NEW', publicName: 'New route' }) });
+      await f.whenStable();
+      await vi.waitFor(() => expect(document.querySelector('app-route-form-page')).toBeNull());
+      http.expectOne({ method: 'GET', url: LIST }).flush({ routes: [r10, transitRoute({ id: 'new-id', routeCode: 'NEW' })] });
+      await f.whenStable();
+      expect(rows(f)).toHaveLength(2);
+    });
+
     it('lists every status with direction counts, detail links, and a create action', async () => {
       const f = create(RouteListPage);
       await flush(f, { routes: [r10, r11, r12] });
@@ -52,6 +83,8 @@ describe('transit route pages', () => {
     it('filters by code/name and status', async () => {
       const f = create(RouteListPage);
       await flush(f, { routes: [r10, r11, r12] });
+      const filterPanel = (f.nativeElement as HTMLElement).querySelector('app-filter-panel')!;
+      expect(filterPanel.querySelector('button[aria-expanded="false"]')).not.toBeNull();
       const page = f.componentInstance as unknown as { search: { set(v: string): void }; status: { set(v: string): void } };
       page.search.set('carbon');
       await f.whenStable();
@@ -60,6 +93,10 @@ describe('transit route pages', () => {
       page.status.set('ARCHIVED');
       await f.whenStable();
       expect(rows(f)).toEqual([expect.stringContaining('12B')]);
+      expect(filterPanel.querySelector('mat-chip')?.textContent).toContain('Archived');
+      Array.from(filterPanel.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.includes('Clear all'))!.click();
+      await f.whenStable();
+      expect(rows(f)).toHaveLength(3);
     });
 
     it('shows empty, denied, and retryable error states', async () => {
@@ -101,6 +138,44 @@ describe('transit route pages', () => {
       const f = detail('r11');
       await flush(f, { routes: [r11, transitRoute({ id: 'r11x', description: null })] });
       expect(text(f)).toContain('No directions yet');
+      expect((f.nativeElement as HTMLElement).querySelector('tr.mat-mdc-header-row')).not.toBeNull();
+    });
+
+    it('filters direction names and endpoints without losing the grid header', async () => {
+      const f = detail(r10.id);
+      await flush(f, { routes: [transitRoute({ directions: [direction(), direction({ id: 'd2', directionLabel: 'Southbound' })] })] });
+      const page = f.componentInstance as unknown as { search: { set(value: string): void }; status: { set(value: string): void } };
+      page.search.set('southbound'); await f.whenStable();
+      expect(rows(f)).toEqual([expect.stringContaining('Southbound')]);
+      page.search.set('not-found'); await f.whenStable();
+      expect(rows(f)).toHaveLength(0);
+      expect((f.nativeElement as HTMLElement).querySelector('tr.mat-mdc-header-row')).not.toBeNull();
+      expect(text(f)).toContain('No directions match these filters');
+      page.search.set(''); page.status.set('ACTIVE'); await f.whenStable();
+      expect(rows(f)).toHaveLength(2);
+      expect((f.nativeElement as HTMLElement).querySelector('app-filter-panel mat-chip')?.textContent).toContain('Active');
+    });
+
+    it('opens route editing and both direction actions in dialogs with their canonical identifiers', async () => {
+      const f = detail(r10.id);
+      await flush(f, { routes: [r10] });
+      const page = f.nativeElement as HTMLElement;
+      for (const [href, selector, inputName, expected] of [
+        [`/transit/routes/${r10.id}/edit`, 'app-route-form-page', 'routeCode', r10.routeCode],
+        [`/transit/routes/${r10.id}/directions/new`, 'app-direction-create-page', 'directionLabel', ''],
+        [`/transit/directions/${direction().id}/edit`, 'app-direction-form-page', 'directionLabel', direction().directionLabel],
+      ]) {
+        page.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)!.click();
+        await f.whenStable();
+        http.expectOne(LIST).flush({ routes: [r10] });
+        await f.whenStable();
+        const modal = document.querySelector<HTMLElement>(selector)!;
+        expect(modal.querySelector('app-modal-form')).not.toBeNull();
+        expect(modal.querySelector<HTMLInputElement>(`[formcontrolname="${inputName}"]`)!.value).toBe(expected);
+        Array.from(modal.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.trim() === 'Cancel')!.click();
+        await vi.waitFor(() => expect(document.querySelector(selector)).toBeNull());
+        http.expectNone(LIST);
+      }
     });
 
     it('shows not-found', async () => {

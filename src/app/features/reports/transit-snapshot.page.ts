@@ -8,6 +8,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { MatSortModule, Sort } from '@angular/material/sort';
+import { FilterPanel } from '../../shared/ui/filter-panel';
+import { TableFrame, TableEmpty } from '../../shared/ui/table-frame';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { CsvColumn, CsvExportService } from '../../shared/reports/csv-export';
@@ -55,7 +58,7 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
     MatInputModule,
     MatPaginatorModule,
     MatSelectModule,
-    MatTableModule,
+    MatTableModule, MatSortModule, FilterPanel, TableFrame, TableEmpty,
     PageHeader,
     PageState,
     ReportSummary,
@@ -77,6 +80,8 @@ export class TransitSnapshotPage implements OnInit {
   protected readonly rows = signal<TransitSnapshotRow[]>([]);
   protected readonly search = signal('');
   protected readonly status = signal<RecordStatus | ''>('');
+  protected readonly sort = signal<Sort>({ active: '', direction: '' });
+  protected changeSort(value: Sort) { this.sort.set(value); this.pageIndex.set(0); }
   protected readonly pageIndex = signal(0);
   protected readonly pageSize = signal(25);
   protected readonly filtered = computed(() => {
@@ -93,7 +98,16 @@ export class TransitSnapshotPage implements OnInit {
   });
   protected readonly visibleRows = computed(() => {
     const start = this.pageIndex() * this.pageSize();
-    return this.filtered().slice(start, start + this.pageSize());
+    const sort = this.sort();
+    const rows = this.filtered();
+    const field: Record<string, keyof TransitSnapshotRow> = { route: 'routeCode', direction: 'directionLabel', endpoints: 'originName', status: 'routeStatus', geometry: 'points' };
+    const key = field[sort.active];
+    const ordered = sort.direction && key ? [...rows].sort((a,b) => {
+      const left = a[key], right = b[key];
+      const result = typeof left === 'number' && typeof right === 'number' ? left - right : String(left).localeCompare(String(right));
+      return sort.direction === 'asc' ? result : -result;
+    }) : rows;
+    return ordered.slice(start, start + this.pageSize());
   });
   protected readonly metrics = computed(() => [
     { label: 'Routes', value: new Set(this.rows().map((row) => row.routeCode)).size },

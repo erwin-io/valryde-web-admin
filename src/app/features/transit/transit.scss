@@ -35,7 +35,7 @@
   max-width: 720px;
   padding: 24px;
 
-  form {
+  form, .form-content {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -61,6 +61,8 @@
     }
   }
 }
+
+app-modal-form .form-panel { border: 0; padding: 0; box-shadow: none; }
 
 .form-actions {
   display: flex;

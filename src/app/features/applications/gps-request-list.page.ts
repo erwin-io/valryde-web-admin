@@ -1,3 +1,5 @@
+import { FilterPanel } from '../../shared/ui/filter-panel';
+import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -58,6 +60,9 @@ type StatusFilter = SetupStatus | 'ACTION' | '';
     MatTableModule,
     PageHeader,
     PageState,
+    TableFrame,
+    TableEmpty,
+    FilterPanel,
     RouterLink,
     StatusBadge,
   ],
@@ -97,6 +102,8 @@ export class GpsRequestListPage implements OnInit {
   protected readonly dataSource = new MatTableDataSource<Row>([]);
   private readonly paginator = viewChild(MatPaginator);
   private readonly sort = viewChild(MatSort);
+
+  protected readonly filterChips = computed(() => [this.status() ? 'Status: ' + this.status() : ''].filter(Boolean));
 
   constructor() {
     this.dataSource.sortingDataAccessor = (r, column) => String(r[column as keyof Row] ?? '').toLowerCase();

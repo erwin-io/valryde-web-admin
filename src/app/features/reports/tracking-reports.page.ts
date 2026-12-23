@@ -1,6 +1,13 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTableModule } from '@angular/material/table';
+import { TableFrame, TableEmpty } from '../../shared/ui/table-frame';
 import { Subscription, timeout } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { CsvExportService } from '../../shared/reports/csv-export';
@@ -12,7 +19,7 @@ import { ComponentHealth, ComponentStatus, PositionRow, ReportQuery, reportQuery
 type State = 'idle' | 'loading' | 'ready' | 'denied' | 'unavailable';
 @Component({
   selector: 'app-tracking-reports-page',
-  imports: [PageHeader, DatePipe, DecimalPipe],
+  imports: [PageHeader, DatePipe, DecimalPipe, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatTableModule, TableFrame, TableEmpty],
   templateUrl: './tracking-reports.page.html',
   styleUrl: './tracking-reports.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +49,9 @@ export class TrackingReportsPage {
   protected readonly from = signal(localDateTime(new Date(Date.now() - 3600000)));
   protected readonly to = signal(localDateTime(new Date(Date.now() + 60000)));
   protected readonly inputError = signal('');
+  protected readonly positionColumns = ['time', 'latitude', 'longitude', 'speed', 'heading'];
+  protected readonly eventColumns = ['time', 'vehicle', 'direction', 'event', 'distance', 'corridor'];
+  protected plate(id: string) { return this.vehicles().find(vehicle => vehicle.id === id)?.plateNo ?? id; }
 
   constructor() {
     effect(() => {

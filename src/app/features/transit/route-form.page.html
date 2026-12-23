@@ -1,9 +1,17 @@
+@if (dialogRef) {
+  <app-modal-form [title]="isEdit() ? 'Edit route' : 'New route'" [submitLabel]="isEdit() ? 'Save changes' : 'Create route'" [saving]="saving()" [disabled]="state() !== 'ready' || (isEdit() && !form.dirty)" (cancelled)="cancel()" (save)="submit()">
+    <ng-container *ngTemplateOutlet="body" />
+  </app-modal-form>
+} @else {
 <app-page-header
   [title]="isEdit() ? 'Edit route' : 'New route'"
   [description]="isEdit() ? 'Update the route name, description, color, or lifecycle status. The route code cannot be changed.' : 'Create an official route. New routes start as Draft and are not visible to commuters.'"
   [breadcrumbs]="breadcrumbs()"
 />
 
+<ng-container *ngTemplateOutlet="body" />
+}
+<ng-template #body>
 @switch (state()) {
   @case ('loading') {
     <app-page-state kind="loading" title="Loading route…" />
@@ -33,7 +41,21 @@
         </div>
       }
 
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (dialogRef) {
+  <ng-container *ngTemplateOutlet="fields" />
+} @else {
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <ng-container *ngTemplateOutlet="fields" />
+    <div class="form-actions">
+          <a mat-button [routerLink]="isEdit() && original() ? ['/transit/routes', original()!.id] : ['/transit/routes']">Cancel</a>
+          <button mat-flat-button type="submit" [disabled]="saving() || (isEdit() && !form.dirty)">
+            {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create route' }}
+          </button>
+        </div>
+
+  </form>
+}
+<ng-template #fields><div [formGroup]="form" class="form-content">
         <mat-form-field appearance="outline">
           <mat-label>Route code</mat-label>
           <input matInput formControlName="routeCode" maxlength="32" required />
@@ -104,13 +126,9 @@
           </mat-form-field>
         }
 
-        <div class="form-actions">
-          <a mat-button [routerLink]="isEdit() && original() ? ['/transit/routes', original()!.id] : ['/transit/routes']">Cancel</a>
-          <button mat-flat-button type="submit" [disabled]="saving() || (isEdit() && !form.dirty)">
-            {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create route' }}
-          </button>
-        </div>
-      </form>
+        </div></ng-template>
     </section>
   }
 }
+
+</ng-template>

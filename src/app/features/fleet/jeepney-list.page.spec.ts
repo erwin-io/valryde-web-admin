@@ -84,6 +84,22 @@ describe('JeepneyListPage', () => {
     expect(el().textContent).toContain('No records match these filters');
   });
 
+  it('keeps primary search visible while optional status filter is hidden and clears only optional filters', async () => {
+    await flush({ jeepneys: [a, b, c] });
+    const searchInput = el().querySelector<HTMLInputElement>('input[type="search"]')!;
+    const filterPanel = el().querySelector('app-filter-panel')!;
+    expect(searchInput.closest('[hidden]')).toBeNull();
+    expect(filterPanel.querySelector('mat-select')?.closest('[hidden]')).not.toBeNull();
+    page().search.set('XYZ');
+    page().status.set('REJECTED');
+    await fixture.whenStable();
+    expect(el().textContent).toContain('No records match these filters');
+    const clear = Array.from(filterPanel.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.includes('Clear all'));
+    clear!.click();
+    await fixture.whenStable();
+    expect(rows()).toEqual([expect.stringContaining('XYZ 999')]);
+    expect(el().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('XYZ');
+  });
   it('sorts by plate', async () => {
     await flush({ jeepneys: [a, b, c] });
     el().querySelector<HTMLElement>('th.mat-column-plateNo .mat-sort-header-container')!.click();

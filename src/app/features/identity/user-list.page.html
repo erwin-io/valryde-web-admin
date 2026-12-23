@@ -31,7 +31,8 @@
         (ngModelChange)="updateFilter('search', $event)"
       />
     </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <app-filter-panel [activeFilters]="filterChips()" (clear)="clearFilters()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Role</mat-label>
       <mat-select [ngModel]="filters().role" (ngModelChange)="updateFilter('role', $event)">
         <mat-option value="">All roles</mat-option>
@@ -48,6 +49,7 @@
         <mat-option value="DISABLED">Disabled</mat-option>
       </mat-select>
     </mat-form-field>
+    </app-filter-panel>
     @if (hasFilters()) {
       <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
     }
@@ -69,14 +71,7 @@
       />
     }
     @default {
-      @if (users().length === 0) {
-        <app-page-state kind="empty" title="No user accounts yet" />
-      } @else if (filtered().length === 0) {
-        <app-page-state kind="filtered-empty">
-          <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
-        </app-page-state>
-      }
-      <app-table-frame [hidden]="filtered().length === 0" [style.display]="filtered().length === 0 ? 'none' : null">
+      <app-table-frame>
         <table mat-table [dataSource]="dataSource" matSort aria-label="User accounts">
           <ng-container matColumnDef="user">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
@@ -123,6 +118,7 @@
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr *matNoDataRow><td [attr.colspan]="columns.length"><app-table-empty [filtered]="hasFilters()" [message]="hasFilters() ? 'No records match these filters' : 'No user accounts yet'" /></td></tr>
         </table>
         <mat-paginator [pageSizeOptions]="[10, 25, 50]" [pageSize]="25" aria-label="Select page of user accounts" />
       </app-table-frame>

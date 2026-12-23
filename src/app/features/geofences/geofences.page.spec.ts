@@ -24,11 +24,12 @@ describe('Admin geofence management', () => {
     return req;
   };
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ imports: [GeofencesPage], providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(GeofencesPage);
     requestList('active', '0').flush({ geofences: [zone], hasMore: true });
+    await fixture.whenStable();
   });
   afterEach(() => http.verify());
 

@@ -8,6 +8,7 @@ import { BehaviorSubject, of, Subject } from 'rxjs';
 
 import { AuthService } from '../core/auth/auth.service';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
+import { MutationProgress } from '../shared/ui/mutation-progress';
 import { user } from '../../testing/fixtures';
 import { AppShell } from './app-shell';
 
@@ -30,6 +31,7 @@ describe('AppShell navigation', () => {
         { provide: BreakpointObserver, useValue: { observe: () => breakpoint } },
         { provide: AuthService, useValue: { user: currentUser, logout } },
         { provide: MatDialog, useValue: { open } },
+        { provide: MutationProgress, useValue: { run: (action: () => unknown) => action() } },
         provideRouter([{ path: 'sign-in', component: TestPage }, { path: '', component: AppShell, children: [
           { path: 'tracking', component: TestPage },
           { path: 'tracking/deviations', component: TestPage },

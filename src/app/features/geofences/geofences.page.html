@@ -1,0 +1,84 @@
+<app-page-header title="Geofences" description="Manage audited circle and polygon boundaries. This does not change route corridors or deviation rules.">
+  <button mat-stroked-button type="button" (click)="load()" [disabled]="busy()"><mat-icon>refresh</mat-icon> Refresh list</button>
+  <button mat-flat-button type="button" (click)="open()" [disabled]="busy()"><mat-icon>add</mat-icon> New geofence</button>
+</app-page-header>
+@if (error()) { <p role="alert">{{ error() }}</p> }
+<p role="status">{{ busy() ? 'Working.' : notice() }}</p>
+<mat-form-field appearance="outline" class="search"><mat-label>Search loaded page</mat-label><mat-icon matPrefix>search</mat-icon>
+  <input matInput [value]="search()" (input)="search.set($any($event.target).value)" />
+</mat-form-field>
+<app-filter-panel [activeFilters]="archiveFilter() ? ['Include archived'] : []" (clear)="changeScope(false)">
+  <mat-checkbox [checked]="archiveFilter()" [disabled]="busy()" (change)="changeScope($event.checked)">Include archived</mat-checkbox>
+</app-filter-panel>
+<p id="geofence-sort-scope">Search and sorting apply to this loaded page only.</p>
+<app-table-frame>
+  <table mat-table matSort (matSortChange)="sort.set($event)" [dataSource]="visibleRows()" aria-label="Saved geofences" aria-describedby="geofence-sort-scope">
+    <ng-container matColumnDef="name"><th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th><td mat-cell *matCellDef="let row">{{ row.name }}</td></ng-container>
+    <ng-container matColumnDef="shape"><th mat-header-cell *matHeaderCellDef mat-sort-header>Shape</th><td mat-cell *matCellDef="let row">{{ row.shape.type }}</td></ng-container>
+    <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th><td mat-cell *matCellDef="let row">{{ row.archivedAt ? 'Archived' : 'Active' }}</td></ng-container>
+    <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let row">
+      <div class="actions">
+        <button mat-button type="button" (click)="view(row.id)" [disabled]="busy()" [attr.aria-label]="'View ' + row.name">View</button>
+        @if (!row.archivedAt) {
+          <button mat-button type="button" (click)="open(row)" [disabled]="busy()" [attr.aria-label]="'Edit ' + row.name">Edit</button>
+          <button mat-button type="button" (click)="requestArchive(row)" [disabled]="busy()" [attr.aria-label]="'Archive ' + row.name">Archive</button>
+        }
+      </div>
+    </td></ng-container>
+    <tr mat-header-row *matHeaderRowDef="columns"></tr><tr mat-row *matRowDef="let row; columns: columns"></tr>
+    <tr *matNoDataRow><td [attr.colspan]="columns.length">
+      @if (listed()) { <app-table-empty [filtered]="!!search().trim()" [message]="search().trim() ? 'No matching geofences on this page.' : 'No geofences on this page.'"/> }
+    </td></tr>
+  </table>
+  <nav aria-label="Geofence pages">
+    <button mat-button type="button" [disabled]="busy() || offset === 0" (click)="changePage(-1)">Previous page</button>
+    <span>Page {{ offset / 25 + 1 }}</span>
+    <button mat-button type="button" [disabled]="busy() || !hasMore() || offset >= 100000" (click)="changePage(1)">Next page</button>
+  </nav>
+</app-table-frame>
+@if (selected(); as row) {
+  <section aria-label="Geofence details">
+    <h2>{{ row.name }}</h2>
+    @if (row.shape.type === 'Circle') {
+      <p>Center (longitude, latitude): {{ row.shape.center.join(', ') }} · {{ row.shape.radiusMeters }} meters</p>
+    } @else { <p>{{ row.shape.coordinates[0].length - 1 }} vertices</p> }
+    <button mat-button type="button" (click)="selected.set(null)">Close details</button>
+  </section>
+}
+<ng-template #editor>
+  @if (draft; as d) {
+    <app-modal-form [title]="editId ? 'Edit geofence' : 'New geofence'" submitLabel="Save geofence" [saving]="busy()" [error]="error()" (save)="save(d)" (cancelled)="dismiss()">
+      <div class="form-grid">
+        <mat-form-field appearance="outline" class="wide"><mat-label>Name</mat-label><input matInput id="gf-name" maxlength="120" [(ngModel)]="d.name" [ngModelOptions]="{standalone:true}"></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Shape</mat-label><mat-select id="gf-kind" [(ngModel)]="d.type" [ngModelOptions]="{standalone:true}"><mat-option value="Circle">Circle</mat-option><mat-option value="Polygon">Polygon</mat-option></mat-select></mat-form-field>
+        @if (d.type === 'Circle') {
+          <mat-form-field appearance="outline"><mat-label>Longitude</mat-label><input matInput id="gf-longitude" [(ngModel)]="d.longitude" [ngModelOptions]="{standalone:true}" inputmode="decimal" maxlength="32"></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Latitude</mat-label><input matInput id="gf-latitude" [(ngModel)]="d.latitude" [ngModelOptions]="{standalone:true}" inputmode="decimal" maxlength="32"></mat-form-field>
+          <mat-form-field appearance="outline" class="wide"><mat-label>Radius (meters)</mat-label><input matInput id="gf-radius" [(ngModel)]="d.radius" [ngModelOptions]="{standalone:true}" inputmode="numeric" maxlength="6"></mat-form-field>
+        } @else {
+          <div class="wide">
+            <p id="gf-hint">Enter one comma-separated longitude, latitude pair per line in boundary order. The closing edge is added automatically. Holes are not supported.</p>
+            <mat-form-field appearance="outline"><mat-label>Polygon vertices</mat-label><textarea matInput id="gf-ring" rows="7" maxlength="32000" aria-describedby="gf-hint" [(ngModel)]="d.ring" [ngModelOptions]="{standalone:true}"></textarea></mat-form-field>
+          </div>
+        }
+      </div>
+      <button mat-stroked-button type="button" (click)="previewDraft(d)">Preview outline</button>
+      @if (preview(); as shape) {
+        <figure>
+          <svg viewBox="0 0 108 108" role="img" aria-label="Schematic geofence outline, not to scale">
+            @if (shape.type === 'Circle') { <circle cx="54" cy="54" r="45"/> }
+            @else { <polygon [attr.points]="polygonOutline(shape)"/> }
+          </svg>
+          <figcaption>Outline preview only. No base map; not to scale.</figcaption>
+        </figure>
+      }
+    </app-modal-form>
+  }
+</ng-template>
+<ng-template #archiveDialog>
+  @if (archiveTarget(); as target) {
+    <app-modal-form [title]="'Archive ' + target.name + '?'" submitLabel="Confirm archive" [saving]="busy()" [error]="error()" (save)="archive(target)" (cancelled)="cancelArchive()">
+      <p>This retires it and keeps its history. It cannot be restored here.</p>
+    </app-modal-form>
+  }
+</ng-template>

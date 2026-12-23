@@ -82,7 +82,6 @@ export class GroupListPage {
   );
   protected readonly hasFilters = computed(() => !!(this.search().trim() || this.status()));
   protected readonly activeFilters = computed(() => [
-    ...(this.search().trim() ? ['Search: ' + this.search().trim()] : []),
     ...(this.status() ? ['Status: ' + this.status()] : []),
   ]);
 
@@ -124,7 +123,6 @@ export class GroupListPage {
   }
 
   protected clearFilters(): void {
-    this.search.set('');
     this.status.set('');
   }
 }

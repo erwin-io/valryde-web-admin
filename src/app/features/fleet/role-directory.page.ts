@@ -1,3 +1,4 @@
+import { FilterPanel } from '../../shared/ui/filter-panel';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -24,7 +25,7 @@ import { Observable, Subscription } from 'rxjs';
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { UserStatus } from '../../core/auth/auth.models';
 import { PageHeader } from '../../shared/ui/page-header';
-import { TableFrame } from '../../shared/ui/table-frame';
+import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { STATUS_PRESENTATION } from '../identity/user-presentation';
@@ -50,6 +51,8 @@ type Entry = OperatorEntry | DriverEntry;
     PageHeader,
     PageState,
     TableFrame,
+    TableEmpty,
+    FilterPanel,
     RouterLink,
     StatusBadge,
     OperatorLifecycle,
@@ -84,6 +87,8 @@ export class RoleDirectoryPage {
   protected readonly hasFilters = computed(
     () => !!(this.search().trim() || this.status() || this.associated()),
   );
+
+  protected readonly filterChips = computed(() => [this.status() ? 'Business status: ' + this.status() : '', this.associated() ? (this.associated() === 'true' ? 'Associated' : 'Unassociated') : ''].filter(Boolean));
 
   constructor() {
     effect(() => {

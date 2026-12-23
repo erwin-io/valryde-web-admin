@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionTo
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -55,6 +56,7 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
 export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly service = inject(TransitService);
   private readonly dialog = inject(MatDialog);
+  private readonly progress = inject(MutationProgress);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -260,7 +262,7 @@ export class GeometryEditorPage implements OnInit, OnDestroy, HasUnsavedChanges 
             confirmLabel: 'Save route line',
           } }).afterClosed()),
         filter((confirmed) => confirmed === true),
-        switchMap(() => this.service.updateDirection(direction.id, { geometry: asLineString(submitted) })),
+        switchMap(() => this.progress.run(() => this.service.updateDirection(direction.id, { geometry: asLineString(submitted) }))),
         // Runs on success, failure, cancelled confirmation, and destroy (takeUntilDestroyed unsubscribes).
         finalize(() => this.setSaving(false)),
         takeUntilDestroyed(this.destroyRef),

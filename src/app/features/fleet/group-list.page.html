@@ -6,12 +6,18 @@
   <app-fleet-management mode="create-group" (saved)="load()" />
 </app-page-header>
 <section class="panel" aria-label="Fleet groups">
-  <app-filter-panel [activeFilters]="activeFilters()" (clear)="clearFilters()"><div class="filters" role="search">
+  <div class="filters" role="search">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
       <mat-label>Search name or description</mat-label>
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
       <input matInput type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      @if (search()) {
+        <button mat-icon-button matSuffix type="button" aria-label="Clear search" (click)="search.set('')"><mat-icon>close</mat-icon></button>
+      }
     </mat-form-field>
+  </div>
+  <app-filter-panel [activeFilters]="activeFilters()" (clear)="clearFilters()">
+
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Status</mat-label>
       <mat-select [ngModel]="status()" (ngModelChange)="status.set($event)">
@@ -20,7 +26,7 @@
         <mat-option value="INACTIVE">Inactive</mat-option>
       </mat-select>
     </mat-form-field>
-    </div></app-filter-panel>
+  </app-filter-panel>
 
   @switch (state()) {
     @case ('loading') {

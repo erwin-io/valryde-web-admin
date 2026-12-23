@@ -1,3 +1,4 @@
+import { FilterPanel } from '../../shared/ui/filter-panel';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -27,7 +28,7 @@ import { finalize } from 'rxjs';
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { PublicUser, ROLES } from '../../core/auth/auth.models';
 import { PageHeader } from '../../shared/ui/page-header';
-import { TableFrame } from '../../shared/ui/table-frame';
+import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { AdminUsersService } from './admin-users.service';
@@ -62,6 +63,8 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
     PageHeader,
     PageState,
     TableFrame,
+    TableEmpty,
+    FilterPanel,
     RouterLink,
     StatusBadge,
   ],
@@ -95,6 +98,8 @@ export class UserListPage {
   protected readonly dataSource = new MatTableDataSource<PublicUser>([]);
   private readonly paginator = viewChild(MatPaginator);
   private readonly sort = viewChild(MatSort);
+
+  protected readonly filterChips = computed(() => [this.filters().role ? 'Role: ' + this.filters().role : '', this.filters().status ? 'Status: ' + this.filters().status : ''].filter(Boolean));
 
   constructor() {
     this.dataSource.sortingDataAccessor = (user, column) =>

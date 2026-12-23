@@ -89,9 +89,21 @@ describe('vehicle application and GPS queues', () => {
       http.expectOne(JEEPS).flush({ jeepneys: [] });
       await f.whenStable();
       expect(text(f)).toContain('No vehicle applications yet');
+      expect((f.nativeElement as HTMLElement).querySelectorAll('tr[mat-header-row] th').length).toBeGreaterThan(0);
+      expect((f.nativeElement as HTMLElement).querySelector('app-table-empty')).not.toBeNull();
     });
   });
 
+  it('retains installation headers when no authorized GPS records exist', async () => {
+    const f = create(GpsRequestListPage);
+    await f.whenStable();
+    http.expectOne('/api/gps-setup-requests').flush({ requests: [] });
+    http.expectOne(JEEPS).flush({ jeepneys: [] });
+    await f.whenStable();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('tr[mat-header-row] th').length).toBeGreaterThan(0);
+    expect(el.querySelector('app-table-empty')?.textContent).toContain('No GPS installation requests yet');
+  });
   describe('ApplicationReviewPage', () => {
     async function review(app = pending, requests = [] as object[]) {
       const f = create(ApplicationReviewPage);

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
@@ -28,8 +29,10 @@ describe('transit forms', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MatDialog, useValue: { open: dialogOpen } },
+        { provide: MutationProgress, useValue: { run: (action: () => unknown) => action() } },
       ],
     });
+    TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as unknown as ReturnType<typeof vi.fn>;
     return TestBed.createComponent(component);

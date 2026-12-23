@@ -1,9 +1,17 @@
+@if (dialogRef) {
+  <app-modal-form title="Edit direction" submitLabel="Save changes" [saving]="saving()" [disabled]="state() !== 'ready' || !form.dirty" (cancelled)="cancel()" (save)="submit()">
+    <ng-container *ngTemplateOutlet="body" />
+  </app-modal-form>
+} @else {
 <app-page-header
   title="Edit direction"
   description="Update the direction name, endpoints, status, or corridor tolerance. Edit the route line in the geometry editor."
   [breadcrumbs]="breadcrumbs()"
 />
 
+<ng-container *ngTemplateOutlet="body" />
+}
+<ng-template #body>
 @switch (state()) {
   @case ('loading') {
     <app-page-state kind="loading" title="Loading direction…" />
@@ -37,7 +45,21 @@
         </div>
       }
 
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (dialogRef) {
+  <ng-container *ngTemplateOutlet="fields" />
+} @else {
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <ng-container *ngTemplateOutlet="fields" />
+    <div class="form-actions">
+          <a mat-button [routerLink]="route() ? ['/transit/routes', route()!.id] : ['/transit/routes']">Cancel</a>
+          <button mat-flat-button type="submit" [disabled]="saving() || !form.dirty">
+            {{ saving() ? 'Saving…' : 'Save changes' }}
+          </button>
+        </div>
+
+  </form>
+}
+<ng-template #fields><div [formGroup]="form" class="form-content">
         <mat-form-field appearance="outline">
           <mat-label>Direction name</mat-label>
           <input matInput formControlName="directionLabel" maxlength="120" required />
@@ -84,13 +106,9 @@
           <mat-hint>Commuters see Active directions on Active routes.</mat-hint>
         </mat-form-field>
 
-        <div class="form-actions">
-          <a mat-button [routerLink]="route() ? ['/transit/routes', route()!.id] : ['/transit/routes']">Cancel</a>
-          <button mat-flat-button type="submit" [disabled]="saving() || !form.dirty">
-            {{ saving() ? 'Saving…' : 'Save changes' }}
-          </button>
-        </div>
-      </form>
+        </div></ng-template>
     </section>
   }
 }
+
+</ng-template>

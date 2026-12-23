@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { apiError, direction, transitRoute } from '../../../testing/fixtures';
 import { DirectionCreatePage } from './direction-create.page';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 
 const LIST = '/api/admin/transit-routes';
 const POST = `${LIST}/${transitRoute().id}/directions`;
@@ -15,7 +16,7 @@ describe('Create canonical direction', () => {
     submit(): void; form: { patchValue(v: object): void; markAsDirty(): void };
   };
   beforeEach(async () => {
-    TestBed.configureTestingModule({ imports: [DirectionCreatePage], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ imports: [DirectionCreatePage], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: MutationProgress, useValue: { run: (action: () => unknown) => action() } }] });
     http = TestBed.inject(HttpTestingController); fixture = TestBed.createComponent(DirectionCreatePage);
     fixture.componentRef.setInput('routeId', transitRoute().id); await fixture.whenStable();
   });

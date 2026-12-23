@@ -6,6 +6,7 @@ import { EMPTY, Observable, filter, switchMap, tap } from 'rxjs';
 import { PublicUser, UserStatus } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { AdminUsersService } from './admin-users.service';
 
 /** W-USER-03: confirm, PATCH, then confirm success. Errors propagate so the page keeps them visible. */
@@ -13,6 +14,7 @@ import { AdminUsersService } from './admin-users.service';
 export class UserStatusChange {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly progress = inject(MutationProgress);
   private readonly users = inject(AdminUsersService);
   private readonly auth = inject(AuthService);
 
@@ -42,7 +44,7 @@ export class UserStatusChange {
       .afterClosed()
       .pipe(
         filter((confirmed) => confirmed === true),
-        switchMap(() => this.users.updateStatus(user.id, next)),
+        switchMap(() => this.progress.run(() => this.users.updateStatus(user.id, next), 'Updating account access…')),
         tap((updated) =>
           this.snackBar.open(
             `${updated.displayName} is now ${updated.status === 'ACTIVE' ? 'active' : 'disabled'}.`,

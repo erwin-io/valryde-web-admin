@@ -24,11 +24,15 @@ describe('UserListPage', () => {
   let confirm: boolean;
   let dialogResult: Observable<boolean> | null;
   let dialogOpens: number;
+  let progressOpens: number;
+  let progressCloses: number;
 
   beforeEach(() => {
     confirm = true;
     dialogResult = null;
     dialogOpens = 0;
+    progressOpens = 0;
+    progressCloses = 0;
     TestBed.configureTestingModule({
       imports: [UserListPage],
       providers: [
@@ -36,9 +40,9 @@ describe('UserListPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { user: signal(me) } },
-        { provide: MatDialog, useValue: { open: () => {
-          dialogOpens++;
-          return { afterClosed: () => dialogResult ?? of(confirm) };
+        { provide: MatDialog, useValue: { open: (_component: unknown, config: { disableClose?: boolean }) => {
+          if (config.disableClose) progressOpens++; else dialogOpens++;
+          return { afterClosed: () => dialogResult ?? of(confirm), close: () => { if (config.disableClose) progressCloses++; } };
         } } },
       ],
     });
@@ -81,6 +85,13 @@ describe('UserListPage', () => {
   it('shows the empty state', async () => {
     await load([]);
     expect(text()).toContain('No user accounts yet');
+    expect(el().querySelectorAll('tr[mat-header-row] th').length).toBeGreaterThan(0);
+    expect(el().querySelector('app-table-empty')).not.toBeNull();
+    const toggle = el().querySelector<HTMLButtonElement>('app-filter-panel button[aria-expanded]');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(el().querySelector<HTMLInputElement>('input[type=search]')?.closest('app-filter-panel')).toBeNull();
+    toggle?.click(); await fixture.whenStable();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('shows a retryable error with the request ID', async () => {
@@ -116,9 +127,12 @@ describe('UserListPage', () => {
     const req = http.expectOne(`/api/admin/users/${operator.id}/status`);
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ status: 'DISABLED' });
+    expect(progressOpens).toBe(1);
+    expect(progressCloses).toBe(0);
     req.flush({ user: { ...operator, status: 'DISABLED' } });
     await fixture.whenStable();
     expect(el().querySelectorAll('tr.mat-mdc-row')[1].textContent).toContain('Disabled');
+    expect(progressCloses).toBe(1);
   });
 
   it('prevents duplicate confirmation and writes while a status change is pending', async () => {

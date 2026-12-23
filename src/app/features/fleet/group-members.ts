@@ -26,7 +26,7 @@ interface MemberPage { members: Member[]; pagination: { page: number; pageSize: 
   template: `
     <section class="panel" aria-label="Fleet group members">
       <h2>Group members</h2>
-      <app-filter-panel [activeFilters]="type() ? [type()] : []" (clear)="filter('')"><mat-form-field appearance="outline"><mat-label>Member type</mat-label>
+      <app-filter-panel [activeFilters]="type() ? [type() === 'DRIVER' ? 'Member type: Drivers' : 'Member type: Jeepneys'] : []" (clear)="filter('')"><mat-form-field appearance="outline"><mat-label>Member type</mat-label>
         <mat-select [value]="type()" (selectionChange)="filter($event.value)">
           <mat-option value="">Drivers and jeepneys</mat-option><mat-option value="DRIVER">Drivers</mat-option>
           <mat-option value="JEEPNEY">Jeepneys</mat-option>
@@ -52,7 +52,7 @@ interface MemberPage { members: Member[]; pagination: { page: number; pageSize: 
                 </td></ng-container>
               <tr mat-header-row *matHeaderRowDef="columns"></tr>
               <tr mat-row *matRowDef="let row; columns: columns"></tr>
-              <tr *matNoDataRow><td [attr.colspan]="columns.length"><app-table-empty [filtered]="!!type()" message="No members on this page" /></td></tr>
+              <tr *matNoDataRow><td [attr.colspan]="columns.length"><app-table-empty [filtered]="!!type()" [message]="type() ? 'No members on this page match these filters' : 'No members on this page'" /></td></tr>
             </table>
           <mat-paginator [length]="total()" [pageIndex]="page() - 1" [pageSize]="pageSize()"
             [pageSizeOptions]="[10,20,50,100]" (page)="paginate($event)" aria-label="Group member pages" />

@@ -182,6 +182,8 @@ describe('G1 business directories', () => {
     await setup('OPERATOR');
     await flush('operators', []);
     expect(el().textContent).toContain('No operators on this page');
+    expect(el().querySelectorAll('tr[mat-header-row] th').length).toBeGreaterThan(0);
+    expect(el().querySelector('app-table-empty')).not.toBeNull();
     page().load();
     request('operators').flush(apiError('FORBIDDEN', 'No'), {
       status: 403,

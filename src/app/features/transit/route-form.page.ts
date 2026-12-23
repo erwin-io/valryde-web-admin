@@ -11,7 +11,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -23,6 +24,8 @@ import { Observable, filter, finalize, of, switchMap } from 'rxjs';
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { HasUnsavedChanges } from '../../shared/forms/unsaved-changes.guard';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
+import { ModalForm } from '../../shared/ui/modal-form';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PageState } from '../../shared/ui/page-state';
 import {
@@ -36,6 +39,7 @@ import {
 } from './transit.models';
 import { TransitService } from './transit.service';
 import { statusChangeConfirmation } from './transit-confirmations';
+import { cancelTransitDialog, TransitDialogData } from './transit-dialog';
 
 const NOT_BLANK = /\S/;
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
@@ -53,6 +57,8 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
     PageState,
     ReactiveFormsModule,
     RouterLink,
+    ModalForm,
+    NgTemplateOutlet,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './route-form.page.html',
@@ -64,9 +70,12 @@ export class RouteFormPage implements OnInit, HasUnsavedChanges {
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly dialogRef = inject<MatDialogRef<RouteFormPage, boolean>>(MatDialogRef, { optional: true });
+  private readonly dialogData = inject<TransitDialogData>(MAT_DIALOG_DATA, { optional: true });
+  private readonly progress = inject(MutationProgress);
 
   /** Present on `/transit/routes/:routeId/edit`, absent on `/transit/routes/new`. */
-  readonly routeId = input<string>();
+  readonly routeId = input<string>(this.dialogData?.routeId ?? '');
 
   protected readonly statuses = RECORD_STATUSES;
   protected readonly statusMeta = RECORD_STATUS;
@@ -103,6 +112,10 @@ export class RouteFormPage implements OnInit, HasUnsavedChanges {
 
   hasUnsavedChanges(): boolean {
     return this.form.dirty && !this.saved;
+  }
+
+  protected cancel(): void {
+    if (this.dialogRef && !this.saving()) void cancelTransitDialog(this.dialog, this.dialogRef, this.hasUnsavedChanges());
   }
 
   protected load(): void {
@@ -195,7 +208,7 @@ export class RouteFormPage implements OnInit, HasUnsavedChanges {
     confirmed$
       .pipe(
         switchMap(() => {
-          return route ? this.service.updateRoute(route.id, patch) : this.create();
+          return this.progress.run(() => route ? this.service.updateRoute(route.id, patch) : this.create());
         }),
         finalize(() => {
           this.saving.set(false);
@@ -209,7 +222,8 @@ export class RouteFormPage implements OnInit, HasUnsavedChanges {
           this.saved = true;
           this.snackBar.open(`Route ${saved.routeCode} ${route ? 'updated' : 'created'}.`, 'Dismiss', { duration: 5000 });
           // Detail page re-reads the Admin list, so the user sees the persisted record.
-          void this.router.navigate(['/transit/routes', saved.id]);
+          if (this.dialogRef) this.dialogRef.close(true);
+          else void this.router.navigate(['/transit/routes', saved.id]);
         },
         error: (err: unknown) => this.onSaveError(toApiProblem(err)),
       });

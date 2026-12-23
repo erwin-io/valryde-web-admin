@@ -59,6 +59,13 @@ describe('fleet group pages', () => {
       expect(rows(f)).toEqual([expect.stringContaining('North Line')]);
     });
 
+    it('keeps group search visible separately from optional status controls', async () => {
+      const f = create(GroupListPage);
+      await flush(f, { groups: [north, south] });
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('input[type="search"]')?.closest('[hidden]')).toBeNull();
+      expect(el.querySelector('app-filter-panel mat-select')?.closest('[hidden]')).not.toBeNull();
+    });
     it('shows empty, denied, and retryable error states', async () => {
       const f = create(GroupListPage);
       const el = f.nativeElement as HTMLElement;

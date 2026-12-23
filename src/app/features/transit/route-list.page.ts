@@ -12,6 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -25,6 +26,10 @@ import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
+import { FilterPanel } from '../../shared/ui/filter-panel';
+import { RouteFormPage } from './route-form.page';
+import { useDialog } from './transit-dialog';
 import { AdminTransitRoute, RECORD_STATUS, RECORD_STATUSES, RecordStatus } from './transit.models';
 import { TransitService } from './transit.service';
 
@@ -48,6 +53,9 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
     PageState,
     RouterLink,
     StatusBadge,
+    TableFrame,
+    TableEmpty,
+    FilterPanel,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './route-list.page.html',
@@ -56,6 +64,7 @@ type LoadState = 'loading' | 'ready' | 'error' | 'denied';
 export class RouteListPage {
   private readonly service = inject(TransitService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly statuses = RECORD_STATUSES;
   protected readonly statusMeta = RECORD_STATUS;
@@ -76,6 +85,7 @@ export class RouteListPage {
     );
   });
   protected readonly hasFilters = computed(() => !!(this.search().trim() || this.status()));
+  protected readonly activeStatus = computed(() => { const status = this.status(); return status ? [`Status: ${this.statusMeta[status].label}`] : []; });
 
   protected readonly dataSource = new MatTableDataSource<AdminTransitRoute>([]);
   private readonly paginator = viewChild(MatPaginator);
@@ -97,8 +107,8 @@ export class RouteListPage {
     this.load();
   }
 
-  protected load(): void {
-    this.state.set('loading');
+  protected load(refresh = false): void {
+    if (!refresh || this.state() !== 'ready') this.state.set('loading');
     this.problem.set(null);
     this.service
       .listRoutes()
@@ -119,5 +129,11 @@ export class RouteListPage {
   protected clearFilters(): void {
     this.search.set('');
     this.status.set('');
+  }
+
+  protected createRoute(event: MouseEvent): void {
+    if (!useDialog(event)) return;
+    this.dialog.open(RouteFormPage, { data: {}, width: '680px', maxWidth: '96vw', disableClose: true, closeOnNavigation: false })
+      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(saved => { if (saved === true) this.load(true); });
   }
 }

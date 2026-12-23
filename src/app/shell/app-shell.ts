@@ -10,10 +10,11 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { filter, firstValueFrom, map, tap } from 'rxjs';
+import { filter, firstValueFrom, from, map, tap } from 'rxjs';
 
 import { AuthService } from '../core/auth/auth.service';
 import { ConfirmDialog, ConfirmDialogData } from '../shared/ui/confirm-dialog';
+import { MutationProgress } from '../shared/ui/mutation-progress';
 import { activeNavigation, NAVIGATION } from './navigation';
 
 export const COMPACT_QUERY = '(max-width: 959.98px)';
@@ -40,6 +41,7 @@ export class AppShell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
+  private readonly progress = inject(MutationProgress);
   private signingOut = false;
 
   protected readonly navigation = NAVIGATION;
@@ -98,7 +100,7 @@ export class AppShell {
         autoFocus: 'first-tabbable',
       }).afterClosed());
       if (confirmed !== true) return;
-      await this.auth.logout();
+      await firstValueFrom(this.progress.run(() => from(this.auth.logout()), 'Signing out.'));
       await this.router.navigateByUrl('/sign-in');
     } finally {
       this.signingOut = false;

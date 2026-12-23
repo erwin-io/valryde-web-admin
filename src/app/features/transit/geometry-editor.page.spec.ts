@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
 
@@ -30,6 +31,7 @@ describe('GeometryEditorPage', () => {
         provideHttpClientTesting(),
         { provide: GEOMETRY_MAP_ENABLED, useValue: false },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => dialogResult() }) } },
+        { provide: MutationProgress, useValue: { run: (action: () => unknown) => action() } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
