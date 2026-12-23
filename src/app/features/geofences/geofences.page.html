@@ -2,9 +2,9 @@
   <button mat-stroked-button type="button" (click)="load()" [disabled]="busy()"><mat-icon>refresh</mat-icon> Refresh list</button>
   <button mat-flat-button type="button" (click)="open()" [disabled]="busy()"><mat-icon>add</mat-icon> New geofence</button>
 </app-page-header>
-@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (error() && !draft && !archiveTarget()) { <p role="alert">{{ error() }}</p> }
 <p role="status">{{ busy() ? 'Working.' : notice() }}</p>
-<mat-form-field appearance="outline" class="search"><mat-label>Search loaded page</mat-label><mat-icon matPrefix>search</mat-icon>
+<mat-form-field appearance="outline" subscriptSizing="dynamic" class="search"><mat-label>Search loaded page</mat-label><mat-icon matPrefix>search</mat-icon>
   <input matInput [value]="search()" (input)="search.set($any($event.target).value)" />
 </mat-form-field>
 <app-filter-panel [activeFilters]="archiveFilter() ? ['Include archived'] : []" (clear)="changeScope(false)">
@@ -49,32 +49,69 @@
   @if (draft; as d) {
     <app-modal-form [title]="editId ? 'Edit geofence' : 'New geofence'" submitLabel="Save geofence" [saving]="busy()" [error]="error()" (save)="save(d)" (cancelled)="dismiss()">
       <div class="form-grid">
-        <mat-form-field appearance="outline" class="wide"><mat-label>Name</mat-label><input matInput id="gf-name" maxlength="120" [(ngModel)]="d.name" [ngModelOptions]="{standalone:true}"></mat-form-field>
-        <mat-form-field appearance="outline" class="wide"><mat-label>Shape</mat-label><mat-select id="gf-kind" [(ngModel)]="d.type" [ngModelOptions]="{standalone:true}"><mat-option value="Circle">Circle</mat-option><mat-option value="Polygon">Polygon</mat-option></mat-select></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+          <mat-label>Name</mat-label>
+          <input matInput id="gf-name" maxlength="120" required [errorStateMatcher]="matchers.name"
+            [(ngModel)]="d.name" (ngModelChange)="draftChanged(d,'name')" [ngModelOptions]="{standalone:true}">
+          @if (fieldErrors().name; as message) { <mat-error>{{ message }}</mat-error> }
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+          <mat-label>Shape</mat-label>
+          <mat-select id="gf-kind" required [errorStateMatcher]="matchers.type"
+            [(ngModel)]="d.type" (ngModelChange)="draftChanged(d,'type')" [ngModelOptions]="{standalone:true}">
+            <mat-option value="Circle">Circle</mat-option><mat-option value="Polygon">Polygon</mat-option>
+          </mat-select>
+          @if (fieldErrors().type; as message) { <mat-error>{{ message }}</mat-error> }
+        </mat-form-field>
+        <div class="wide">
+          <div class="shape-actions">
+            <button mat-stroked-button type="button" [attr.aria-expanded]="mapOpen()" (click)="toggleMap()">
+              <mat-icon>map</mat-icon>{{ mapOpen() ? 'Hide map picker' : 'Pick on map' }}
+            </button>
+            @if (d.type === 'Polygon') {
+              <button mat-button type="button" [disabled]="!d.ring.trim()" (click)="undoPoint(d)"><mat-icon>undo</mat-icon>Undo last vertex</button>
+            }
+            <button mat-button type="button" [disabled]="d.type === 'Circle' ? !d.longitude && !d.latitude : !d.ring.trim()" (click)="clearCoordinates(d)">Clear coordinates</button>
+          </div>
+          @defer (when mapOpen()) {
+            @if (mapOpen()) {
+              <app-geofence-map [mode]="d.type" [points]="points()" [shape]="preview()" (picked)="picked(d,$event)" />
+            }
+          }
+        </div>
         @if (d.type === 'Circle') {
-          <mat-form-field appearance="outline"><mat-label>Longitude</mat-label><input matInput id="gf-longitude" [(ngModel)]="d.longitude" [ngModelOptions]="{standalone:true}" inputmode="decimal" maxlength="32"></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>Latitude</mat-label><input matInput id="gf-latitude" [(ngModel)]="d.latitude" [ngModelOptions]="{standalone:true}" inputmode="decimal" maxlength="32"></mat-form-field>
-          <mat-form-field appearance="outline" class="wide"><mat-label>Radius (meters)</mat-label><input matInput id="gf-radius" [(ngModel)]="d.radius" [ngModelOptions]="{standalone:true}" inputmode="numeric" maxlength="6"></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Longitude</mat-label>
+            <input matInput id="gf-longitude" required [errorStateMatcher]="matchers.longitude" [(ngModel)]="d.longitude" (ngModelChange)="draftChanged(d,'longitude')" [ngModelOptions]="{standalone:true}" inputmode="decimal" maxlength="32">
+            @if (fieldErrors().longitude; as message) { <mat-error>{{ message }}</mat-error> }
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Latitude</mat-label>
+            <input matInput id="gf-latitude" required [errorStateMatcher]="matchers.latitude" [(ngModel)]="d.latitude" (ngModelChange)="draftChanged(d,'latitude')" [ngModelOptions]="{standalone:true}" inputmode="decimal" maxlength="32">
+            @if (fieldErrors().latitude; as message) { <mat-error>{{ message }}</mat-error> }
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+            <mat-label>Radius (meters)</mat-label>
+            <input matInput id="gf-radius" required [errorStateMatcher]="matchers.radius" [(ngModel)]="d.radius" (ngModelChange)="draftChanged(d,'radius')" [ngModelOptions]="{standalone:true}" inputmode="numeric" maxlength="6">
+            @if (fieldErrors().radius; as message) { <mat-error>{{ message }}</mat-error> }
+            @else { <mat-hint>1 to 100,000 meters</mat-hint> }
+          </mat-form-field>
         } @else {
           <div class="wide">
-            <p id="gf-hint">Enter one comma-separated longitude, latitude pair per line in boundary order. The closing edge is added automatically. Holes are not supported.</p>
-            <mat-form-field appearance="outline"><mat-label>Polygon vertices</mat-label><textarea matInput id="gf-ring" rows="7" maxlength="32000" aria-describedby="gf-hint" [(ngModel)]="d.ring" [ngModelOptions]="{standalone:true}"></textarea></mat-form-field>
+            <p id="gf-hint" class="coordinate-hint">Enter one longitude, latitude pair per line in boundary order (3–499 distinct vertices). The closing edge is added automatically.</p>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Polygon vertices</mat-label>
+              <textarea matInput id="gf-ring" rows="5" maxlength="32000" required aria-describedby="gf-hint" [errorStateMatcher]="matchers.ring" [(ngModel)]="d.ring" (ngModelChange)="draftChanged(d,'ring')" [ngModelOptions]="{standalone:true}"></textarea>
+              @if (fieldErrors().ring; as message) { <mat-error>{{ message }}</mat-error> }
+            </mat-form-field>
+            <p class="coordinate-hint" role="status">{{ points().length }} vertices entered</p>
           </div>
         }
       </div>
-      <button mat-stroked-button type="button" (click)="previewDraft(d)">Preview outline</button>
-      @if (preview(); as shape) {
-        <figure>
-          <svg viewBox="0 0 108 108" role="img" aria-label="Schematic geofence outline, not to scale">
-            @if (shape.type === 'Circle') { <circle cx="54" cy="54" r="45"/> }
-            @else { <polygon [attr.points]="polygonOutline(shape)"/> }
-          </svg>
-          <figcaption>Outline preview only. No base map; not to scale.</figcaption>
-        </figure>
-      }
     </app-modal-form>
   }
 </ng-template>
+
 <ng-template #archiveDialog>
   @if (archiveTarget(); as target) {
     <app-modal-form [title]="'Archive ' + target.name + '?'" submitLabel="Confirm archive" [saving]="busy()" [error]="error()" (save)="archive(target)" (cancelled)="cancelArchive()">

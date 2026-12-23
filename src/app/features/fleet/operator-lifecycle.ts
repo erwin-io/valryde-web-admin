@@ -20,11 +20,10 @@ import { OperatorEntry } from './directory.models';
   selector: 'app-operator-lifecycle',
   imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, ModalForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `:host { display:block; min-inline-size:0; max-inline-size:100%; } .operator-action { display:grid; justify-items:end; gap:8px; } p { margin:0; max-inline-size:30rem; overflow-wrap:anywhere; }`,
   template: `
     @if (canManage()) {
-      <section aria-labelledby="operator-actions-title">
-        <h2 id="operator-actions-title">Operator accounts</h2>
-        <p>Operators can register themselves. Inviting an operator is optional and does not approve vehicles.</p>
+      <div class="operator-action">
         @if (message()) { <p role="status">{{ message() }}</p> }
 
         <button mat-stroked-button type="button" (click)="openInvite()">Invite operator</button>
@@ -49,7 +48,7 @@ import { OperatorEntry } from './directory.models';
             </div>
           </app-modal-form>
         </ng-template>
-      </section>
+      </div>
     }
   `,
 })

@@ -171,6 +171,8 @@ describe('G1 business directories', () => {
   it('reloads the right endpoint when the router reuses the component for another role', async () => {
     await setup('OPERATOR');
     await flush('operators', [operator]);
+    expect(el().querySelectorAll('h1')).toHaveLength(1);
+    expect(el().querySelector('app-page-header app-operator-lifecycle')).not.toBeNull();
     fixture.componentRef.setInput('role', 'DRIVER');
     await fixture.whenStable();
     await flush('drivers', [driver]);

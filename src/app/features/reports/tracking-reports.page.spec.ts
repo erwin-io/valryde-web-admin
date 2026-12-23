@@ -106,6 +106,8 @@ describe('Tracking reports and system health', () => {
     expect(reportQuery('positions', id, '2026-12-20T00:00Z', '2026-12-21T00:01Z')).toBeNull();
     expect(reportQuery('positions', '', '2026-12-20T00:00Z', '2026-12-21T00:00Z')).toBeNull();
     expect(reportQuery('events', '', '2026-12-01T00:00Z', '2026-12-31T00:00Z')).toBeTruthy();
+    expect(reportQuery('events', '', '2026-02-30T09:00', '2026-03-02T09:00')).toBeNull();
+    expect(reportQuery('positions', id, '2026-12-22T09:00', '2026-12-22T10:00')?.from).toBe(new Date(2026, 11, 22, 9, 0).toISOString());
     expect(reportQuery('events', 'invalid', '2026-12-01T00:00Z', '2026-12-31T00:00Z')).toBeNull();
   });
 });

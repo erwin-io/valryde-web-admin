@@ -52,20 +52,20 @@ import { cancelTransitDialog, TransitDialogData } from './transit-dialog';
             </form>
           }
           <ng-template #fields><div [formGroup]="form" class="form-content">
-            <mat-form-field appearance="outline"><mat-label>Direction name</mat-label><input matInput formControlName="directionLabel" maxlength="120" />
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction name</mat-label><input matInput formControlName="directionLabel" maxlength="120" required />
               @if (form.controls.directionLabel.hasError('duplicate')) { <mat-error>Another direction on this route already uses this name.</mat-error> }
               @else if (form.controls.directionLabel.invalid) { <mat-error>Enter a direction name up to 120 characters.</mat-error> }
             </mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Origin</mat-label><input matInput formControlName="originName" maxlength="160" />
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Origin</mat-label><input matInput formControlName="originName" maxlength="160" required />
               @if (form.controls.originName.invalid) { <mat-error>Enter an origin up to 160 characters.</mat-error> }
             </mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Destination</mat-label><input matInput formControlName="destinationName" maxlength="160" />
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Destination</mat-label><input matInput formControlName="destinationName" maxlength="160" required />
               @if (form.controls.destinationName.invalid) { <mat-error>Enter a destination up to 160 characters.</mat-error> }
             </mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Route corridor (metres)</mat-label><input matInput type="number" formControlName="corridorM" min="1" max="5000" step="1" />
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Route corridor (metres)</mat-label><input matInput type="number" formControlName="corridorM" min="1" max="5000" step="1" required />
               @if (form.controls.corridorM.invalid) { <mat-error>Enter a whole number from 1 to 5,000 metres.</mat-error> }
             </mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>GeoJSON LineString</mat-label><textarea matInput formControlName="geojson" rows="8" [maxlength]="maxBytes"></textarea>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>GeoJSON LineString</mat-label><textarea matInput formControlName="geojson" rows="8" [maxlength]="maxBytes" required></textarea>
               <mat-hint>One LineString or Feature; WGS84 [longitude, latitude], 2–10,000 vertices, at most 1 MiB.</mat-hint>
               @if (form.controls.geojson.invalid) { <mat-error>{{ geometryProblem() ?? 'Enter a valid GeoJSON LineString.' }}</mat-error> }
             </mat-form-field>

@@ -9,10 +9,10 @@ import { MatDialogModule } from '@angular/material/dialog';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>{{ title() }}</h2>
-    <form (submit)="onSubmit($event)" [attr.aria-busy]="saving()">
+    <form novalidate (submit)="onSubmit($event)" [attr.aria-busy]="saving()">
       <mat-dialog-content>
-        <fieldset [disabled]="saving()"><ng-content /></fieldset>
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        <fieldset [disabled]="saving()"><ng-content /></fieldset>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" [disabled]="saving()" (click)="cancelled.emit()">Cancel</button>
@@ -21,8 +21,16 @@ import { MatDialogModule } from '@angular/material/dialog';
     </form>
   `,
   styles: `
+    :host { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+    h2[mat-dialog-title] { flex: 0 0 auto; }
+    form { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; margin: 0; }
+    mat-dialog-content { flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+    mat-dialog-actions { flex: 0 0 auto; }
     fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
-    .error { color: var(--vr-error); background: var(--vr-error-bg); border-radius: 8px; padding: 12px; }
+    .error { color: var(--vr-error); background: var(--vr-error-bg); border-radius: 8px; padding: 12px; margin: 0 0 12px; }
+    @media (max-width: 599px) {
+      :host { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+    }
   `,
 })
 export class ModalForm {

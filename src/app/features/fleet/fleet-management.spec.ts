@@ -111,7 +111,11 @@ describe('Admin fleet Material editor rendering', () => {
     const editor = document.querySelector<HTMLElement>('mat-dialog-container app-modal-form')!;
     const plate = editor.querySelector<HTMLInputElement>('input[name="plateNo"]')!;
     const submit = editor.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    expect(submit.disabled).toBe(true);
+    expect(submit.disabled).toBe(false);
+    submit.click();
+    await fixture.whenStable();
+    expect(plate.closest('mat-form-field')?.querySelector('mat-error')?.textContent).toContain('Enter a plate number');
+    TestBed.inject(HttpTestingController).expectNone('/api/jeepneys');
     plate.value = 'ABC 1234';
     plate.dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
@@ -128,6 +132,7 @@ describe('Admin fleet Material editor rendering', () => {
     pending.flush({ error: { code:'CONFLICT', message:'Duplicate plate' } }, { status:409, statusText:'Conflict' });
     await fixture.whenStable();
     expect(editor.querySelector('[role="alert"]')?.textContent).toContain('Duplicate plate');
+    expect(plate.closest('mat-form-field')?.querySelector('mat-error')?.textContent).toContain('already in use');
     expect(plate.value).toBe('ABC 1234');
     expect(submit.disabled).toBe(false);
     await vi.waitFor(() => expect(document.querySelector('app-mutation-progress-dialog')).toBeNull(), { timeout: 3000 });

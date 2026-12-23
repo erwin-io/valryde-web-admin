@@ -97,13 +97,8 @@
           <form [formGroup]="transitionForm" novalidate (ngSubmit)="$event.preventDefault()">
             <div class="form-row">
               @if (transitions().includes('SCHEDULED')) {
-                <mat-form-field appearance="outline">
-                  <mat-label>Installation date and time</mat-label>
-                  <input matInput type="datetime-local" formControlName="scheduledAt" />
-                  @if (transitionForm.controls.scheduledAt.invalid) {
-                    <mat-error>Choose when the installation will happen.</mat-error>
-                  }
-                </mat-form-field>
+                <app-local-date-time-picker label="Installation" formControlName="scheduledAt"
+                  [error]="transitionForm.controls.scheduledAt.invalid && transitionForm.controls.scheduledAt.touched ? 'Choose when the installation will happen.' : ''" />
               }
               @if (transitions().includes('REJECTED')) {
                 <mat-form-field appearance="outline">

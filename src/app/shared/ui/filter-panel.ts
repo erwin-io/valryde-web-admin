@@ -28,10 +28,11 @@ import { MatIconModule } from '@angular/material/icon';
     </section>
   `,
   styles: `
-    :host { display: block; margin-bottom: 16px; }
-    .filter-panel { border: 1px solid var(--vr-border); border-radius: 12px; padding: 12px; background: var(--vr-surface); }
-    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .controls { padding-top: 16px; }
+    :host { display: block; box-sizing: border-box; min-inline-size: 0; max-inline-size: 100%; margin-bottom: 16px; }
+    .filter-panel { border: 1px solid var(--vr-border); border-radius: 12px; padding: 16px; min-inline-size: 0; background: var(--vr-surface); }
+    :host-context(.panel) .filter-panel { border: 0; border-radius: 0; padding: 0; background: transparent; }
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; min-inline-size: 0; padding-top: 16px; }
     .controls[hidden] { display: none; }
     mat-chip-set { max-width: 100%; }
   `,

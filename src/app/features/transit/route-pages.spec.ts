@@ -55,6 +55,10 @@ describe('transit route pages', () => {
       await f.whenStable();
       const modal = () => document.querySelector<HTMLElement>('app-route-form-page')!;
       expect(modal().querySelector('app-modal-form')).not.toBeNull();
+      const submit = modal().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      submit.click(); await f.whenStable();
+      expect(modal().querySelector('[formcontrolname="routeCode"]')?.closest('mat-form-field')?.querySelector('mat-error')?.textContent).toContain('Enter a route code');
+      http.expectNone({ method: 'POST', url: LIST });
       const input = modal().querySelector<HTMLInputElement>('[formcontrolname="routeCode"]')!;
       input.value = 'NEW'; input.dispatchEvent(new Event('input'));
       const button = (root: ParentNode, text: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === text)!;

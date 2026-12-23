@@ -60,7 +60,7 @@
   </form>
 }
 <ng-template #fields><div [formGroup]="form" class="form-content">
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Direction name</mat-label>
           <input matInput formControlName="directionLabel" maxlength="120" required />
           <mat-hint>For example Northbound. Must be unique within the route.</mat-hint>
@@ -71,7 +71,7 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Origin</mat-label>
           <input matInput formControlName="originName" maxlength="160" required />
           @if (form.controls.originName.invalid) {
@@ -79,7 +79,7 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Destination</mat-label>
           <input matInput formControlName="destinationName" maxlength="160" required />
           @if (form.controls.destinationName.invalid) {
@@ -87,7 +87,7 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Route corridor (metres)</mat-label>
           <input matInput type="number" formControlName="corridorM" min="1" max="5000" step="1" required />
           <mat-hint>Whole metres, 1–5,000. A server assignment-impact preview is required before saving.</mat-hint>
@@ -96,9 +96,9 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Status</mat-label>
-          <mat-select formControlName="status">
+          <mat-select formControlName="status" required>
             @for (s of statuses; track s) {
               <mat-option [value]="s">{{ statusMeta[s].label }}</mat-option>
             }

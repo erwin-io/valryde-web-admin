@@ -38,8 +38,8 @@
         @for (v of vehicles(); track v.id) { <mat-option [value]="v.id">{{ v.plateNo }}</mat-option> }
       </mat-select>
     </mat-form-field>
-    <mat-form-field appearance="outline"><mat-label>From (local time)</mat-label><input matInput type="datetime-local" [value]="from()" (input)="from.set($any($event.target).value)" required /></mat-form-field>
-    <mat-form-field appearance="outline"><mat-label>To (local time)</mat-label><input matInput type="datetime-local" [value]="to()" (input)="to.set($any($event.target).value)" required /></mat-form-field>
+    <app-local-date-time-picker label="From" [ngModel]="from()" (ngModelChange)="from.set($event)" [ngModelOptions]="{standalone:true}" />
+    <app-local-date-time-picker label="To (exclusive)" [ngModel]="to()" (ngModelChange)="to.set($event)" [ngModelOptions]="{standalone:true}" />
     <div class="actions"><button mat-flat-button type="submit" [disabled]="reportState() === 'denied' || reportState() === 'loading'">Load report</button></div>
   </form>
   @if (fleetState() === 'unavailable') { <p role="alert">Vehicle list unavailable. <button mat-stroked-button type="button" (click)="loadFleet()">Retry vehicle list</button></p> }

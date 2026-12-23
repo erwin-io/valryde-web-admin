@@ -1,3 +1,4 @@
+import { boundaryTime } from '../../shared/ui/local-date-time';
 export interface DeviationVehicle {
   jeepneyId: string; plateNo: string; operatorId: string | null; directionId: string | null;
   trackerStatus: 'ONLINE' | 'OFFLINE' | 'UNKNOWN'; locationStatus: 'CURRENT' | 'LAST_KNOWN' | 'NONE';
@@ -15,7 +16,7 @@ export const PAGE_SIZE = 50;
 export const MAX_OFFSET = 10_000;
 export const validId = (value: string) => !value || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export function eventRange(from: string, to: string): { from: string; to: string } | null {
-  const start = Date.parse(from), end = Date.parse(to);
+  const start = boundaryTime(from), end = boundaryTime(to);
   return Number.isFinite(start) && Number.isFinite(end) && end > start && end - start <= 30 * 86400000
     ? { from: new Date(start).toISOString(), to: new Date(end).toISOString() } : null;
 }

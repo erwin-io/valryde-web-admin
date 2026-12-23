@@ -1,3 +1,4 @@
+import { boundaryTime } from '../../shared/ui/local-date-time';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, map, of, throwError, timeout } from 'rxjs';
@@ -18,7 +19,7 @@ export interface ReportQuery { kind: 'positions' | 'events'; jeepneyId: string; 
 export const REPORT_PAGE_SIZE = 50;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function reportQuery(kind: ReportQuery['kind'], jeepneyId: string, from: string, to: string): ReportQuery | null {
-  const start = Date.parse(from), end = Date.parse(to);
+  const start = boundaryTime(from), end = boundaryTime(to);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start ||
       end - start > (kind === 'positions' ? 1 : 30) * 86400000 ||
       ((kind === 'positions' || jeepneyId) && !UUID.test(jeepneyId))) return null;

@@ -20,6 +20,8 @@ describe('Route deviation status and event bounds', () => {
     expect(eventRange('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z')).toBeTruthy();
     expect(eventRange('2026-12-01T00:00:00Z', '2027-01-01T00:00:00Z')).toBeNull();
     expect(eventRange('2026-12-31T00:00:00Z', '2026-12-01T00:00:00Z')).toBeNull();
+    expect(eventRange('2026-02-30T09:00', '2026-03-02T09:00')).toBeNull();
+    expect(eventRange('2026-12-22T09:00', '2026-12-22T09:01')?.from).toBe(new Date(2026, 11, 22, 9, 0).toISOString());
     expect(eventRange('invalid', '2026-12-01T00:00:00Z')).toBeNull();
   });
   it('bounds event pagination and validates historical event data', () => {

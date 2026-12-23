@@ -1,3 +1,5 @@
+import { LocalDateTimePicker } from '../../shared/ui/local-date-time-picker';
+import { parseLocalDateTime } from '../../shared/ui/local-date-time';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { DatePipe } from '@angular/common';
 import {
@@ -57,6 +59,7 @@ type Action = 'transition' | 'mapping' | 'verification';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    LocalDateTimePicker,
     PageHeader,
     PageState,
     ReactiveFormsModule,
@@ -193,7 +196,7 @@ export class GpsRequestDetailPage implements OnInit {
       return;
     }
     if (c.rejectedReason.invalid) return;
-    const when = scheduledAt ? new Date(scheduledAt) : null;
+    const when = scheduledAt ? parseLocalDateTime(scheduledAt) : null;
     if (next === 'SCHEDULED' && (!when || !Number.isFinite(when.getTime()))) {
       c.scheduledAt.setErrors({ invalid: true });
       c.scheduledAt.markAsTouched();

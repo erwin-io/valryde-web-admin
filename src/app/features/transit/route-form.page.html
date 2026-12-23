@@ -56,7 +56,7 @@
   </form>
 }
 <ng-template #fields><div [formGroup]="form" class="form-content">
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Route code</mat-label>
           <input matInput formControlName="routeCode" maxlength="32" required />
           @if (!isEdit()) {
@@ -71,7 +71,7 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Public name</mat-label>
           <input matInput formControlName="publicName" maxlength="160" required />
           <mat-hint>Shown to commuters, for example Bulacao — Colon.</mat-hint>
@@ -80,7 +80,7 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Description (optional)</mat-label>
           <textarea matInput formControlName="description" rows="3" maxlength="2000"></textarea>
           @if (form.controls.description.invalid) {
@@ -89,7 +89,7 @@
         </mat-form-field>
 
         <div class="color-row">
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Route color</mat-label>
             <input matInput formControlName="routeColorHex" maxlength="7" required />
             <mat-hint>Hex color used on maps, for example #43A047.</mat-hint>
@@ -115,9 +115,9 @@
           </div>
 
         @if (isEdit()) {
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Status</mat-label>
-            <mat-select formControlName="status">
+            <mat-select formControlName="status" required>
               @for (s of statuses; track s) {
                 <mat-option [value]="s">{{ statusMeta[s].label }}</mat-option>
               }

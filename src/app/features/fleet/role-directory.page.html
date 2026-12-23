@@ -1,15 +1,16 @@
 <app-page-header
   [title]="title()"
-  description="Business records and account status. Open an account to manage account access."
+  [description]="role() === 'OPERATOR' ? 'Monitor operators and account access. Operators can register themselves or be invited; vehicle approval is separate.' : 'Monitor driver business records and account access.'"
   [breadcrumbs]="breadcrumbs()"
-/>
+>
+  @if (role() === 'OPERATOR' && state() !== 'denied') { <app-operator-lifecycle [selected]="operatorEdit()" (dismissed)="operatorEdit.set(null)" (changed)="load()" /> }
+</app-page-header>
 @if (operatorId() && role() === 'DRIVER') {
   <p>
     Drivers for operator <code>{{ operatorId() }}</code
     >. <a routerLink="/fleet/drivers">View all drivers</a>
   </p>
 }
-@if (role() === 'OPERATOR' && state() !== 'denied') { <app-operator-lifecycle [selected]="operatorEdit()" (dismissed)="operatorEdit.set(null)" (changed)="load()" /> }
 <section class="panel" [attr.aria-label]="title()">
   <form class="filters" role="search" (ngSubmit)="applyFilters()">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">

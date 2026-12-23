@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -31,33 +32,44 @@ const bounded = (value: string, max: number) => value.trim().length > 0 && value
     <button mat-flat-button type="button" (click)="open()" [disabled]="opened()">{{ title() }}</button>
     @if (notice()) { <p role="status">{{ notice() }}</p> }
     <ng-template #editor>
-      <app-modal-form [title]="title()" [disabled]="!request()" [saving]="busy()" [error]="problem()"
+      <app-modal-form [title]="title()" [disabled]="mode() === 'assign-driver' && !jeepney()?.operatorId" [saving]="busy()" [error]="problem()"
         (save)="submit()" (cancelled)="close()">
         <div class="fields">
           @if (mode() === 'create-jeepney' || mode() === 'create-group') {
-            <mat-form-field appearance="outline"><mat-label>Operator record ID {{ mode() === 'create-jeepney' ? '(optional)' : '' }}</mat-label>
-              <input matInput name="operatorId" [(ngModel)]="operatorId" [required]="mode() === 'create-group'" />
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Operator record ID {{ mode() === 'create-jeepney' ? '(optional)' : '' }}</mat-label>
+              <input matInput name="operatorId" [(ngModel)]="operatorId" #operatorField="ngModel" [required]="mode() === 'create-group'" [pattern]="uuidInput" [errorStateMatcher]="fieldMatcher" />
+              @if (operatorField.hasError('required')) { <mat-error>Enter an operator record ID.</mat-error> }
+              @else if (operatorField.hasError('pattern')) { <mat-error>Enter a valid operator record UUID.</mat-error> }
             </mat-form-field>
             <a routerLink="/fleet/operators" target="_blank">Find operator record ID</a>
           }
           @if (mode() === 'create-jeepney') {
-            <mat-form-field appearance="outline"><mat-label>Plate number</mat-label><input matInput name="plateNo" [(ngModel)]="plateNo" required maxlength="32" /></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Plate number</mat-label><input matInput name="plateNo" [(ngModel)]="plateNo" #plateField="ngModel" required maxlength="32" [pattern]="nonBlank" [errorStateMatcher]="fieldMatcher" />
+              @if (plateField.hasError('duplicate')) { <mat-error>This plate number is already in use.</mat-error> }
+              @else if (plateField.invalid) { <mat-error>Enter a plate number of up to 32 characters.</mat-error> }
+            </mat-form-field>
           }
           @if (mode() === 'create-jeepney' || mode() === 'edit-jeepney') {
-            <mat-form-field appearance="outline"><mat-label>Color hex</mat-label><input matInput name="colorHex" [(ngModel)]="colorHex" required maxlength="7" placeholder="#006644" /></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Color hex</mat-label><input matInput name="colorHex" [(ngModel)]="colorHex" #colorField="ngModel" required maxlength="7" [pattern]="colorPattern" placeholder="#006644" [errorStateMatcher]="fieldMatcher" />
+              @if (colorField.invalid) { <mat-error>Enter a six-digit hex color, such as #006644.</mat-error> }
+            </mat-form-field>
           }
           @if (mode() === 'create-group' || mode() === 'edit-group') {
-            <mat-form-field appearance="outline"><mat-label>Group name</mat-label><input matInput name="name" [(ngModel)]="name" required maxlength="120" /></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Group name</mat-label><input matInput name="name" [(ngModel)]="name" #nameField="ngModel" required maxlength="120" [pattern]="nonBlank" [errorStateMatcher]="fieldMatcher" />
+              @if (nameField.invalid) { <mat-error>Enter a group name of up to 120 characters.</mat-error> }
+            </mat-form-field>
           }
           @if (mode().startsWith('create-') || mode().startsWith('edit-')) {
-            <mat-form-field appearance="outline"><mat-label>Description</mat-label><textarea matInput name="description" [(ngModel)]="description" maxlength="1000"></textarea></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Description (optional)</mat-label><textarea matInput name="description" [(ngModel)]="description" #descriptionField="ngModel" maxlength="1000" [errorStateMatcher]="fieldMatcher"></textarea>
+              @if (descriptionField.invalid) { <mat-error>Descriptions are limited to 1,000 characters.</mat-error> }
+            </mat-form-field>
           }
           @if (mode() === 'edit-jeepney' || mode() === 'edit-group') {
-            <mat-form-field appearance="outline"><mat-label>Status</mat-label><mat-select name="status" [(ngModel)]="status" required>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Status</mat-label><mat-select name="status" [(ngModel)]="status" #statusField="ngModel" required [errorStateMatcher]="fieldMatcher">
               @for (item of (mode() === 'edit-jeepney' ? jeepneyStatuses : groupStatuses); track item[0]) {
                 <mat-option [value]="item[0]">{{ item[1].label }}</mat-option>
               }
-            </mat-select></mat-form-field>
+            </mat-select>@if (statusField.invalid) { <mat-error>Select a status.</mat-error> }</mat-form-field>
           }
           @if (mode() === 'assign-driver' || mode() === 'group-members') {
             @if (mode() === 'assign-driver' && !jeepney()?.operatorId) {
@@ -71,7 +83,10 @@ const bounded = (value: string, max: number) => value.trim().length > 0 && value
                 <mat-form-field appearance="outline"><mat-label>Member type</mat-label><mat-select name="memberType" [(ngModel)]="memberType"><mat-option value="drivers">Driver</mat-option><mat-option value="jeepneys">Jeepney</mat-option></mat-select></mat-form-field>
               }
               @if (mode() === 'group-members' || operation === 'add') {
-                <mat-form-field appearance="outline"><mat-label>Business record ID</mat-label><input matInput name="memberId" [(ngModel)]="memberId" required /></mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Business record ID</mat-label><input matInput name="memberId" [(ngModel)]="memberId" #memberField="ngModel" required [pattern]="uuidInput" [errorStateMatcher]="fieldMatcher" />
+                  @if (memberField.hasError('required')) { <mat-error>Enter a business record ID.</mat-error> }
+                  @else if (memberField.invalid) { <mat-error>Enter a valid business record UUID.</mat-error> }
+                </mat-form-field>
                 <a [routerLink]="memberType === 'jeepneys' && mode() === 'group-members' ? '/fleet/jeepneys' : '/fleet/drivers'" target="_blank">Find record ID</a>
               }
               <p>{{ mode() === 'assign-driver' ? 'Assignment replaces existing assignments for this jeepney and driver. Both must belong to the same operator.' : 'Membership must belong to the group operator; the API will reject conflicting inherited routes.' }}</p>
@@ -90,6 +105,7 @@ export class FleetManagement {
   private readonly dialog = inject(MatDialog);
   private readonly progress = inject(MutationProgress);
   private readonly editor = viewChild.required<TemplateRef<unknown>>('editor');
+  private readonly fields = viewChildren(NgModel);
   private dialogRef?: MatDialogRef<unknown>;
   readonly mode = input.required<Mode>();
   readonly jeepney = input<Jeepney>();
@@ -98,6 +114,11 @@ export class FleetManagement {
   protected readonly opened = signal(false);
   protected readonly busy = signal(false);
   protected readonly problem = signal('');
+  private readonly attempted = signal(false);
+  protected readonly uuidInput = /^\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*$/i;
+  protected readonly colorPattern = color;
+  protected readonly nonBlank = /\S/;
+  protected readonly fieldMatcher: ErrorStateMatcher = { isErrorState: control => !!(control?.invalid && (control.touched || this.attempted())) };
   protected readonly notice = signal('');
   protected readonly jeepneyStatuses = Object.entries(JEEPNEY_STATUS);
   protected readonly groupStatuses = Object.entries(GROUP_STATUS);
@@ -121,7 +142,7 @@ export class FleetManagement {
     this.operatorId = ''; this.plateNo = ''; this.colorHex = j?.colorHex ?? '#006644';
     this.name = g?.name ?? ''; this.description = j?.description ?? g?.description ?? '';
     this.status = j?.status ?? g?.status ?? ''; this.memberId = ''; this.memberType = 'drivers'; this.operation = 'add';
-    this.problem.set(''); this.notice.set(''); this.opened.set(true);
+    this.problem.set(''); this.attempted.set(false); this.notice.set(''); this.opened.set(true);
     this.dialogRef = this.dialog.open(this.editor(), { width: '560px', maxWidth: '95vw', disableClose: true });
     this.dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.opened.set(false));
   }
@@ -174,8 +195,14 @@ export class FleetManagement {
     return null;
   }
   protected submit(): void {
+    if (this.busy()) return;
+    this.attempted.set(true);
     const request = this.request();
-    if (!request || this.busy()) return;
+    if (!request) {
+      this.fields().forEach(field => field.control.markAsTouched());
+      this.problem.set(this.fields().some(field => field.invalid) ? 'Check the highlighted fields.' : 'No valid changes to save.');
+      return;
+    }
     this.busy.set(true); this.notice.set(''); this.problem.set('');
     const removal = request.method === 'DELETE';
     const replacement = this.mode() === 'assign-driver' && request.method === 'POST';
@@ -194,7 +221,12 @@ export class FleetManagement {
       this.http.request(request.method, this.api+request.path, {body:request.body}), 'Saving fleet changes…') : EMPTY))
       .pipe(takeUntilDestroyed(this.destroy), finalize(()=>this.busy.set(false))).subscribe({
         next:()=>{this.dialogRef?.close();this.opened.set(false);this.notice.set('Saved. Refreshing server records.');this.saved.emit();},
-        error:(error:unknown)=>{const p=toApiProblem(error);this.problem.set(p.status===409 ? 'Conflict: '+p.message : p.message);},
+        error:(error:unknown)=>{const p=toApiProblem(error);this.problem.set(p.status===409 ? 'Conflict: '+p.message : p.message);
+          if (this.mode() === 'create-jeepney' && p.status === 409 && p.code === 'CONFLICT' && /plate/i.test(p.message)) {
+            const field = this.fields().find(model => model.name === 'plateNo');
+            field?.control.setErrors({ duplicate: true }); field?.control.markAsTouched();
+          }
+        },
       });
   }
 }

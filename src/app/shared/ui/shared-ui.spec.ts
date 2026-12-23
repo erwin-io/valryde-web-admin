@@ -58,6 +58,7 @@ describe('shared UI primitives', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const form = host.querySelector('form')!;
+    expect(form.noValidate).toBe(true);
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(save).toHaveBeenCalledTimes(1);
     fixture.componentRef.setInput('saving', true);
@@ -73,6 +74,7 @@ describe('shared UI primitives', () => {
     fixture.componentRef.setInput('error', 'Please try again');
     fixture.detectChanges();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Please try again');
+    expect(host.querySelector('mat-dialog-content')?.firstElementChild?.getAttribute('role')).toBe('alert');
     expect(buttons[1]!.disabled).toBe(false);
   });
 

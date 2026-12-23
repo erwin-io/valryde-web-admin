@@ -61,8 +61,8 @@
   <h2 id="deviation-history">Recorded compliance events</h2>
   <p>Historical records are not a statement of current vehicle location.</p>
   <form class="filters history-filters" (submit)="$event.preventDefault(); apply()">
-    <mat-form-field appearance="outline"><mat-label>History from (local time)</mat-label><input matInput type="datetime-local" [value]="from()" (input)="from.set($any($event.target).value)" required /></mat-form-field>
-    <mat-form-field appearance="outline"><mat-label>History to (local time, exclusive)</mat-label><input matInput type="datetime-local" [value]="to()" (input)="to.set($any($event.target).value)" required /></mat-form-field>
+    <app-local-date-time-picker label="From" [ngModel]="from()" (ngModelChange)="from.set($event)" [ngModelOptions]="{standalone:true}" />
+    <app-local-date-time-picker label="To (exclusive)" [ngModel]="to()" (ngModelChange)="to.set($event)" [ngModelOptions]="{standalone:true}" />
     <div class="actions">
       <button mat-flat-button type="submit">Apply date range</button>
       <button mat-stroked-button type="button" (click)="reload()" [disabled]="eventState() === 'loading' || eventState() === 'denied'"><mat-icon>refresh</mat-icon> Refresh history</button>

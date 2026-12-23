@@ -1,3 +1,5 @@
+import { FormsModule } from '@angular/forms';
+import { LocalDateTimePicker } from '../../shared/ui/local-date-time-picker';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
@@ -25,7 +27,7 @@ const stateFor = (err: unknown): State => err instanceof HttpErrorResponse
 
 @Component({
   selector: 'app-deviation-page',
-  imports: [PageHeader, DatePipe, DecimalPipe, FilterPanel, TableEmpty, TableFrame, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatPaginatorModule, MatTableModule],
+  imports: [FormsModule, LocalDateTimePicker, PageHeader, DatePipe, DecimalPipe, FilterPanel, TableEmpty, TableFrame, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatPaginatorModule, MatTableModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './deviation.page.html',
   styleUrl: './deviation.page.scss',

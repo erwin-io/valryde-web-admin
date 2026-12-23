@@ -1,3 +1,5 @@
+import { FormsModule } from '@angular/forms';
+import { LocalDateTimePicker } from '../../shared/ui/local-date-time-picker';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
@@ -19,7 +21,7 @@ import { ComponentHealth, ComponentStatus, PositionRow, ReportQuery, reportQuery
 type State = 'idle' | 'loading' | 'ready' | 'denied' | 'unavailable';
 @Component({
   selector: 'app-tracking-reports-page',
-  imports: [PageHeader, DatePipe, DecimalPipe, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatTableModule, TableFrame, TableEmpty],
+  imports: [FormsModule, LocalDateTimePicker, PageHeader, DatePipe, DecimalPipe, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatTableModule, TableFrame, TableEmpty],
   templateUrl: './tracking-reports.page.html',
   styleUrl: './tracking-reports.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
