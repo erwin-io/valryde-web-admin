@@ -26,7 +26,9 @@ import { MatDialogModule } from '@angular/material/dialog';
     form { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; margin: 0; }
     mat-dialog-content { flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
     mat-dialog-actions { flex: 0 0 auto; }
-    fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+    /* Material focus/ripple and subscript elements can paint beyond their layout box.
+       Reserve that space in the intrinsic height rather than hiding real overflow. */
+    fieldset { min-width: 0; border: 0; padding: 4px 0 12px; margin: 0; }
     .error { color: var(--vr-error); background: var(--vr-error-bg); border-radius: 8px; padding: 12px; margin: 0 0 12px; }
     @media (max-width: 599px) {
       :host { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
