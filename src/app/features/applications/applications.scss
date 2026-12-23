@@ -80,3 +80,20 @@ form {
 .action-alert {
   margin-top: 16px;
 }
+.schedule-fields {
+  align-items: flex-start;
+
+  app-local-date-time-picker {
+    flex: 1 1 340px;
+    min-width: 0;
+  }
+
+  > mat-form-field {
+    min-width: 0;
+  }
+}
+@media (min-width: 1200px) {
+  .schedule-fields:has(app-local-date-time-picker) > mat-form-field {
+    margin-top: 26px;
+  }
+}

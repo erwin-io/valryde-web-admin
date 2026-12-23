@@ -95,7 +95,7 @@
         <section class="panel details" aria-labelledby="transition-title">
           <h2 id="transition-title">Next step</h2>
           <form [formGroup]="transitionForm" novalidate (ngSubmit)="$event.preventDefault()">
-            <div class="form-row">
+            <div class="form-row schedule-fields">
               @if (transitions().includes('SCHEDULED')) {
                 <app-local-date-time-picker label="Installation" formControlName="scheduledAt"
                   [error]="transitionForm.controls.scheduledAt.invalid && transitionForm.controls.scheduledAt.touched ? 'Choose when the installation will happen.' : ''" />

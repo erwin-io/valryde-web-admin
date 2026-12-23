@@ -15,7 +15,12 @@
   padding: 16px;
   min-inline-size: 0;
 
-  app-filter-panel { flex: 1 1 100%; margin-bottom: 0; }
+  app-filter-panel {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    margin-bottom: 0;
+  }
+
 
   mat-form-field { min-inline-size: 0; max-inline-size: 100%; }
 
@@ -23,6 +28,27 @@
     flex: 1 1 260px;
     min-inline-size: 0;
     max-width: 100%;
+  }
+}
+
+:host .filters ::ng-deep app-filter-panel:has(button[aria-expanded='true']) {
+  flex-basis: 100%;
+}
+
+@media (min-width: 768px) {
+  .panel:has(> .filters + app-filter-panel) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+
+    > * { grid-column: 1 / -1; }
+    > .filters { grid-column: 1; }
+    > app-filter-panel { grid-column: 2; margin: 0 16px 0 0; }
+  }
+
+  :host .panel ::ng-deep > app-filter-panel:has(button[aria-expanded='true']) {
+    grid-column: 1 / -1;
+    margin: 0 16px 16px;
   }
 }
 

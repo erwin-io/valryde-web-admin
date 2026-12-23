@@ -68,7 +68,7 @@ class LocalDateTimeAdapter extends NativeDateAdapter {
   styles: `
     :host { display:block; min-width:0; }
     .picker-label { font-size:14px; font-weight:500; margin:0 0 6px; }
-    .date-time { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 160px),1fr)); gap:12px; }
+    .date-time { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 160px),1fr)); align-items:start; gap:12px; }
     mat-form-field { width:100%; min-width:0; }
     .error { color:var(--vr-error); margin:0 0 8px; font-size:13px; }
     @media (max-width:600px) { .date-time { grid-template-columns:1fr; gap:0; } }

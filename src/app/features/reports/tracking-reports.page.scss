@@ -2,7 +2,22 @@
 .panel { padding:20px; margin-bottom:20px; border:1px solid var(--vr-border); border-radius:12px; background:var(--vr-surface); }
 dl { display:grid; grid-template-columns:minmax(min(140px,40%),1fr) 2fr; gap:12px; }
 dt { font-weight:600; } dd { margin:0; overflow-wrap:anywhere; }
-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:12px; }
+form {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  gap:12px;
+}
+form > mat-form-field { width:100%; min-width:0; }
+form > .actions { grid-column:1/-1; justify-content:flex-end; }
+/* Give compound fields their own room rather than stretching the other form fields vertically. */
+@media (min-width:1550px) {
+  form { grid-template-columns:minmax(220px,1fr) minmax(180px,1fr) minmax(340px,1.5fr) minmax(340px,1.5fr); }
+  form > mat-form-field { margin-top:26px; }
+}
+@media (max-width:900px) {
+  form { grid-template-columns:minmax(0,1fr); }
+}
 .actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 table { min-width:600px; }
 nav { margin-block:8px; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; }
