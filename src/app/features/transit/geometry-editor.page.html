@@ -36,7 +36,8 @@
           <div class="map-tools" role="group" aria-label="Map editing tools">
             <button mat-button type="button" [disabled]="!positions().length" (click)="fit()"><mat-icon>center_focus_strong</mat-icon> Fit route</button>
           </div>
-          <p class="map-note" id="canvas-notice-title">Click the map to add, click the + on a route segment to insert, drag pins to move them, or drag the map to pan. Waypoints connect manually, not automatically road-snapped.</p>
+          <p class="map-note" id="canvas-notice-title">Click the map to add, click the + on a route segment to insert, drag pins to move them, or drag the map to pan. Select A to extend the start. Waypoints connect manually, not automatically road-snapped.</p>
+          <div class="map-canvas">
           <div
             #mapHost
             class="map"
@@ -45,6 +46,10 @@
             aria-describedby="canvas-notice-title"
             aria-label="Interactive route map. Click to append ordered waypoints, click a line segment to insert, drag a waypoint to move it, or drag the map to pan."
           ></div>
+          @if (originExtension() === 'armed') {
+            <div class="origin-placement-hint" role="status">Click the new origin on the map. Esc cancels.</div>
+          }
+          </div>
           @if (saving()) {
             <p class="map-note" role="status">Saving… editing is paused until the save finishes.</p>
           }

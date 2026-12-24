@@ -58,6 +58,7 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './geometry-editor.page.html',
   styleUrl: './geometry-editor.page.scss',
+  host: { '(document:keydown.escape)': 'cancelOriginExtension()' },
 })
 export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   private readonly service = inject(TransitService);
@@ -77,6 +78,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     destinationName: ['', [Validators.required, Validators.maxLength(160), Validators.pattern(/\S/)]],
     corridorM: [100, [Validators.required, Validators.min(1), Validators.max(5000), Validators.pattern(/^\d+$/)]],
   });
+  protected readonly originExtension = signal<'hidden' | 'ready' | 'armed'>('hidden');
   protected readonly coordinateProblem = signal<string | null>(null);
   private request?: Subscription;
   private created = false;
@@ -120,6 +122,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   private pendingPlace: MapPlace | null = null;
   private markers: Marker[] = [];
   private insertionMarker: Marker | null = null;
+  private originActionMarker: Marker | null = null;
   private projectedPositions: { x: number; y: number }[] | null = null;
 
   @ViewChild('mapHost')
@@ -147,6 +150,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private disposeMap(): void {
     clearTimeout(this.mapFallbackTimer);
+    this.cancelOriginExtension();
     this.hideInsertion();
     this.projectedPositions = null;
     this.markers.forEach((marker) => marker.remove());
@@ -191,6 +195,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   protected select(index: number): void {
+    this.cancelOriginExtension();
     if (index < 0 || index >= this.positions().length) return;
     this.selectedIndex.set(index);
     this.renderMarkers();
@@ -270,6 +275,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   protected undo(): void {
+    this.cancelOriginExtension();
     const previous = this.undoStack().at(-1);
     if (!previous || this.saving()) return;
     this.redoStack.update((stack) => [...stack, clonePositions(this.positions())]);
@@ -280,6 +286,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   protected redo(): void {
+    this.cancelOriginExtension();
     const next = this.redoStack().at(-1);
     if (!next || this.saving()) return;
     this.undoStack.update((stack) => [...stack, clonePositions(this.positions())]);
@@ -411,7 +418,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private setSaving(saving: boolean): void {
     this.saving.set(saving);
-    if (saving) this.hideInsertion();
+    if (saving) { this.cancelOriginExtension(); this.hideInsertion(); }
     this.markers.forEach((marker) => marker.setDraggable(!saving));
   }
 
@@ -421,6 +428,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       this.renderMarkers(); // snap a marker dragged during Save back to the locked draft
       return;
     }
+    this.cancelOriginExtension();
     if (samePositions(next, this.positions())) return;
     this.undoStack.update((stack) => [...stack.slice(-99), clonePositions(this.positions())]);
     this.redoStack.set([]);
@@ -464,11 +472,64 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       map.on('movestart', () => { this.projectedPositions = null; this.hideInsertion(); });
       map.on('move', () => { this.projectedPositions = null; });
       map.on('mouseout', () => this.hideInsertion());
-      map.on('mousemove', (event: MapMouseEvent) => this.previewInsertion(event));
+      map.on('mousemove', (event: MapMouseEvent) => this.originExtension() === 'armed' ? this.previewOrigin(event) : this.previewInsertion(event));
       map.on('click', (event: MapMouseEvent) => this.editAtMapPoint(event));
     } catch {
       this.mapProblem.set('The interactive map could not start. Coordinate controls and GeoJSON import remain available.');
     }
+  }
+
+  protected cancelOriginExtension(): void {
+    if (this.originExtension() === 'hidden' && !this.originActionMarker) return;
+    this.originExtension.set('hidden');
+    this.originActionMarker?.remove();
+    this.originActionMarker = null;
+    this.hideInsertion();
+  }
+
+  private showOriginExtension(): void {
+    if (this.saving() || !this.positions().length || this.positions().length >= MAX_POSITIONS) return;
+    this.originExtension.set('ready');
+    this.renderOriginAction();
+  }
+
+  private renderOriginAction(): void {
+    this.originActionMarker?.remove();
+    this.originActionMarker = null;
+    const origin = this.positions()[0];
+    if (!this.map || !this.mapReady || !origin || this.saving() || this.originExtension() === 'hidden') return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'geometry-origin-action';
+    const armed = this.originExtension() === 'armed';
+    button.textContent = armed ? 'Cancel' : '+ Add new origin';
+    button.title = armed ? 'Cancel adding a new origin' : 'Add new origin';
+    button.setAttribute('aria-label', button.title);
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      if (this.saving()) return;
+      if (this.originExtension() === 'armed') { this.cancelOriginExtension(); return; }
+      this.hideInsertion();
+      this.originExtension.set('armed');
+      this.renderOriginAction();
+    });
+    this.originActionMarker = new maplibregl.Marker({element: button, anchor: 'left', offset: [22,-22]})
+      .setLngLat(origin).addTo(this.map);
+  }
+
+  private previewOrigin(event: MapMouseEvent): void {
+    const map = this.map;
+    if (!map || map.isMoving() || this.saving()) { this.hideInsertion(); return; }
+    const point = event.lngLat.wrap();
+    if (!Number.isFinite(point.lng) || !Number.isFinite(point.lat)) { this.hideInsertion(); return; }
+    if (!this.insertionMarker) {
+      const marker = document.createElement('div');
+      marker.className = 'geometry-origin-preview';
+      marker.textContent = '+';
+      marker.setAttribute('aria-hidden', 'true');
+      this.insertionMarker = new maplibregl.Marker({element: marker}).setLngLat(point).addTo(map);
+    } else this.insertionMarker.setLngLat(point);
+    map.getCanvas().style.cursor = 'copy';
   }
 
   private insertionAt(event: MapMouseEvent) {
@@ -502,6 +563,15 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private editAtMapPoint(event: MapMouseEvent): void {
     if (this.saving() || this.positions().length >= MAX_POSITIONS) return;
+    if (this.originExtension() === 'armed') {
+      const point = event.lngLat.wrap();
+      const position: Position = [point.lng, point.lat];
+      if (!position.every(Number.isFinite) || Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90) return;
+      if (samePositions([position], [this.positions()[0]])) return;
+      this.selectedIndex.set(0);
+      this.mutate(insertPosition(this.positions(), 0, position));
+      return;
+    }
     const hit = this.insertionAt(event);
     const point = hit && this.map ? this.map.unproject([hit.x, hit.y]).wrap() : event.lngLat.wrap();
     const { lng, lat } = point;
@@ -561,7 +631,9 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       }
       button.addEventListener('click', (event) => {
         event.stopPropagation();
+        const closeOriginAction = index === 0 && this.originExtension() !== 'hidden';
         this.select(index);
+        if (index === 0 && !closeOriginAction) this.showOriginExtension();
       });
       button.addEventListener('keydown', (event) => {
         if (event.key !== 'Delete' && event.key !== 'Backspace') return;
@@ -572,7 +644,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       const endpointPin = index === 0 || index === this.positions().length - 1;
       const marker = new maplibregl.Marker({ element: button, draggable: !this.saving(),
         ...(endpointPin ? { anchor: 'bottom' as const, offset: [0, -7] as [number, number] } : {}) }).setLngLat(position).addTo(this.map!);
-      marker.on('dragstart', () => this.hideInsertion());
+      marker.on('dragstart', () => { this.cancelOriginExtension(); this.hideInsertion(); });
       marker.on('drag', () => {
         if (this.saving()) return;
         const point = marker.getLngLat().wrap();
@@ -586,5 +658,6 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       });
       return marker;
     });
+    this.renderOriginAction();
   }
 }

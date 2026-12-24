@@ -163,6 +163,33 @@ describe('GeometryEditorPage', () => {
     expect(page().positions()).toEqual(original);
   });
 
+  it('prepends a new origin in a single action without changing the existing route order', () => {
+    const editor = fixture.componentInstance as unknown as {
+      originExtension: {set(value: 'armed'):void; ():string}; editAtMapPoint(event: unknown):void;
+    };
+    const original = page().positions();
+    editor.originExtension.set('armed');
+    editor.editAtMapPoint({lngLat:{wrap:()=>({lng:123.85,lat:10.25})}});
+    expect(page().positions()).toEqual([[123.85,10.25],...original]);
+    expect(editor.originExtension()).toBe('hidden');
+    expect(page().selectedIndex()).toBe(0);
+    page().undo();
+    expect(page().positions()).toEqual(original);
+    page().redo();
+    expect(page().positions()).toEqual([[123.85,10.25],...original]);
+  });
+
+  it('cancels origin placement without changing the route', () => {
+    const editor = fixture.componentInstance as unknown as {
+      originExtension: {set(value:'armed'):void;():string}; cancelOriginExtension():void;
+    };
+    const original = page().positions();
+    editor.originExtension.set('armed');
+    editor.cancelOriginExtension();
+    expect(page().positions()).toEqual(original);
+    expect(editor.originExtension()).toBe('hidden');
+  });
+
   it('tracks deterministic draft edits with undo and redo', () => {
     const original = page().positions();
     page().selectedIndex.set(1);

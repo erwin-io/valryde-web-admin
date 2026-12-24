@@ -46,3 +46,20 @@ mat-form-field { min-width: 0; width: 100%; }
 }
 
 .map.locked { opacity: 0.7; pointer-events: none; }
+
+.map-canvas { position: relative; }
+.origin-placement-hint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  max-width: calc(100% - 72px);
+  padding: 8px 12px;
+  border-radius: 4px;
+  color: var(--vr-text);
+  background: var(--vr-surface);
+  border: 1px solid var(--vr-border);
+  box-shadow: 0 2px 6px #0002;
+  pointer-events: none;
+  font: var(--mat-sys-body-small);
+}

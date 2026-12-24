@@ -182,3 +182,28 @@ code {
     color: var(--vr-text-secondary);
   }
 }
+
+.geometry-origin-action, .geometry-origin-preview {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #fff;
+  color: #fff;
+  background: #087a47;
+  box-shadow: 0 2px 6px #0006;
+}
+.geometry-origin-action {
+  min-height: 34px;
+  padding-inline: 12px;
+  border-radius: 18px;
+  white-space: nowrap;
+  font: 600 12px/1 sans-serif;
+  cursor: pointer;
+}
+.geometry-origin-preview {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  pointer-events: none;
+  font: 600 22px/1 sans-serif;
+}
