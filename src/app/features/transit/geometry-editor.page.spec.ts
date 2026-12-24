@@ -200,8 +200,8 @@ describe('GeometryEditorPage', () => {
     const original=page().positions();
     const end:Position=[123.91,10.31],mid:Position=[123.903,10.309];
     const anchors=[...original,end],geometry=[...original,mid,end];
-    const legs=original.slice(1).map((p,i)=>[original[i],p]);legs.push([original.at(-1)!,mid,end]);
-    editor.roadSession={route:async()=>({covered:true,route:{waypoints:anchors,geometry,legs}}),close:()=>undefined};
+    const local=[original.at(-1)!,end];
+    editor.roadSession={route:async points=>{expect(points).toEqual(local);return {covered:true,route:{waypoints:local,geometry:[local[0],mid,end],legs:[[local[0],mid,end]]}};},close:()=>undefined};
     editor.addWaypoint(end);
     expect(editor.routing()).toBe(true);
     await fixture.whenStable();
@@ -217,6 +217,44 @@ describe('GeometryEditorPage', () => {
     request.flush({direction:direction({geometry:request.request.body.geometry})});
     expect(page().positions()).toEqual(anchors);
     expect(page().dirty()).toBe(false);
+  });
+
+  it('retains new map points and allows subsequent moves when the road matcher rejects a segment', async () => {
+    const editor=fixture.componentInstance as unknown as {
+      roadSession: {route:(points:Position[])=>Promise<{covered:boolean;route:null}>;close():void};
+      addWaypoint(p:Position):void;mutate(next:Position[],shouldSnap:boolean,selection:number):void;
+      snapProblem():string|null;routing():boolean;
+    };
+    const original=page().positions();
+    const end:Position=[123.91,10.31],changed:Position=[123.912,10.312];
+    const calls:Position[][]=[];
+    editor.roadSession={route:async points=>{calls.push(points);return {covered:true,route:null};},close:()=>undefined};
+    editor.addWaypoint(end);
+    await fixture.whenStable();
+    expect(page().positions()).toEqual([...original,end]);
+    expect(editor.snapProblem()).toContain('retained as placed');
+    expect(editor.routing()).toBe(false);
+    editor.mutate([...original,changed],true,original.length);
+    await fixture.whenStable();
+    expect(page().positions()).toEqual([...original,changed]);
+    expect(calls).toEqual([[original.at(-1),end],[original.at(-1),changed]]);
+    page().undo();
+    expect(page().positions()).toEqual([...original,end]);
+  });
+
+  it('keeps the edit even when the road worker fails', async () => {
+    const editor=fixture.componentInstance as unknown as {
+      roadSession: {route:(points:Position[])=>Promise<never>;close():void}|null;
+      addWaypoint(p:Position):void;snapProblem():string|null;routing():boolean;
+    };
+    const original=page().positions(),end:Position=[123.91,10.31];
+    editor.roadSession={route:async()=>{throw new Error('timeout');},close:()=>undefined};
+    editor.addWaypoint(end);
+    await fixture.whenStable();
+    expect(page().positions()).toEqual([...original,end]);
+    expect(editor.routing()).toBe(false);
+    expect(editor.roadSession).toBeNull();
+    expect(editor.snapProblem()).toContain('retained as placed');
   });
 
   it('tracks deterministic draft edits with undo and redo', () => {

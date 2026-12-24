@@ -67,3 +67,46 @@ export function validRoadResult(result:RoadNetworkRoute,requested:Position[],max
       samePositions([leg[0],leg[leg.length-1]],[result.waypoints[i],result.waypoints[i+1]]))&&
     samePositions(combineLegs(result.waypoints,result.legs),result.geometry);
 }
+
+/** Re-route only edited anchors and their immediate neighbors. Untouched saved legs stay intact. */
+export interface RoadEditSpan { start:number; end:number; fixedStart:boolean; fixedEnd:boolean }
+export function roadEditSpan(old:Position[],next:Position[]):RoadEditSpan|null {
+  if(!next.length)return null;
+  const same=(a:Position,b:Position)=>samePositions([a],[b]);
+  let prefix=0,suffix=0;
+  while(prefix<old.length&&prefix<next.length&&same(old[prefix],next[prefix]))prefix++;
+  while(suffix<old.length-prefix&&suffix<next.length-prefix&&same(old[old.length-1-suffix],next[next.length-1-suffix]))suffix++;
+  if(prefix===old.length&&prefix===next.length)return null;
+  return {start:Math.max(0,prefix-1),end:Math.min(next.length,next.length-suffix+1),fixedStart:prefix>0,fixedEnd:suffix>0};
+}
+
+/** Keep existing anchor coordinates; road matches may only move the edited controls. */
+export function mergeRoadEdit(old:Position[],oldShape:RoadShape|null,next:Position[],span:RoadEditSpan,match:RoadNetworkRoute,max:number):{draft:RouteDraft;manualConnector:boolean}|null {
+  const local=next.slice(span.start,span.end);
+  if(!validRoadResult(match,local,max))return null;
+  const anchors=clonePositions(next);
+  for(let i=0;i<match.waypoints.length;i++){
+    if((i===0&&span.fixedStart)||(i===match.waypoints.length-1&&span.fixedEnd))continue;
+    anchors[span.start+i]=clonePositions([match.waypoints[i]])[0];
+  }
+  if(anchors.length<2)return {draft:{anchors,shape:null},manualConnector:false};
+  const manual=manualShape(old,oldShape,anchors);
+  const legs=manual?.legs??anchors.slice(1).map((p,i)=>clonePositions([anchors[i],p]));
+  let manualConnector=false;
+  const connect=(leg:Position[],point:Position,first:boolean)=>{
+    const edge=first?leg[0]:leg[leg.length-1];
+    if(samePositions([edge],[point]))return;
+    const metres=111195*Math.hypot((edge[0]-point[0])*Math.cos(point[1]*Math.PI/180),edge[1]-point[1]);
+    if(metres>2)manualConnector=true;
+    if(first)leg.unshift([...point]);else leg.push([...point]);
+  };
+  for(let i=0;i<match.legs.length;i++){
+    const leg=clonePositions(match.legs[i]);
+    connect(leg,anchors[span.start+i],true);
+    connect(leg,anchors[span.start+i+1],false);
+    legs[span.start+i]=leg;
+  }
+  const geometry=combineLegs(anchors,legs);
+  if(geometry.length>max)return null;
+  return {draft:{anchors,shape:{legs,geometry}},manualConnector};
+}

@@ -39,7 +39,7 @@ import { TransitService } from './transit.service';
 import { MapPlace, MapPlaceSearch, placeCamera } from './map-place-search';
 import { PlaceLabelField } from './place-label-field';
 import { RoadNetworkService, RoadNetworkSession } from './road-network.service';
-import { cloneShape, insertionAnchorIndex, manualShape, savedRoadDraft, validRoadResult, type RoadShape, type RouteDraft } from './road-route-draft';
+import { cloneShape, insertionAnchorIndex, manualShape, savedRoadDraft, roadEditSpan, mergeRoadEdit, type RoadShape, type RouteDraft } from './road-route-draft';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 
@@ -467,22 +467,33 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     const manual=replaceShape?null:manualShape(this.positions(),this.roadShape(),next);
     const session=this.roadSession;
     if(!shouldSnap||!session||!next.length){this.applyDraft(next,manual,selection);return;}
-    if(next.length>150){this.applyDraft(next,manual,selection);return;}
+    const previous=clonePositions(this.positions()),previousShape=cloneShape(this.roadShape());
+    const span=roadEditSpan(previous,next);
+    if(!span){this.applyDraft(next,manual,selection);return;}
+    const local=next.slice(span.start,span.end);
+    if(local.length>150){this.applyDraft(next,manual,selection);return;}
     const epoch=this.draftEpoch;
     this.routing.set(true);
     this.renderMap();
-    void session.route(clonePositions(next)).then(match=>{
-      if(this.destroyed||epoch!==this.draftEpoch)return;
+    const retainManual=(notice:string|null)=>{
       this.routing.set(false);
-      if(!match.covered){this.applyDraft(next,manual,selection);return;}
-      if(!match.route||!validRoadResult(match.route,next,MAX_POSITIONS)){
-        this.snapProblem.set('No safe connected road match. Move the point closer to the intended road and try again.');
-        this.renderMap();return;
+      this.applyDraft(next,manual,selection);
+      if(notice)this.snapProblem.set(notice);
+    };
+    void session.route(clonePositions(local)).then(match=>{
+      if(this.destroyed||epoch!==this.draftEpoch)return;
+      if(!match.covered){retainManual(null);return;}
+      const merged=match.route?mergeRoadEdit(previous,previousShape,next,span,match.route,MAX_POSITIONS):null;
+      if(!merged){
+        retainManual('Waypoint retained as placed. No safe connected road match for this edit.');
+        return;
       }
-      this.applyDraft(match.route.waypoints,{geometry:match.route.geometry,legs:match.route.legs},selection);
+      this.routing.set(false);
+      this.applyDraft(merged.draft.anchors,merged.draft.shape,selection);
+      if(merged.manualConnector)this.snapProblem.set('Road correction applied. Existing waypoints were kept; short connections to them remain manual.');
     }).catch(()=>{
       if(this.destroyed||epoch!==this.draftEpoch)return;
-      this.routing.set(false);this.snapProblem.set('Road correction did not complete. The previous draft was kept.');
+      retainManual('Waypoint retained as placed. Road correction did not complete.');
       this.roadSession?.close();this.roadSession=null;this.roadSourceDate.set(null);this.renderMap();
     });
   }
