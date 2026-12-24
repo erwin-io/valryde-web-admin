@@ -53,7 +53,7 @@ describe('GeometryEditorPage', () => {
   it('reads fresh assignment impact before any PATCH and fails closed on a conflict', async () => {
     vi.mocked(TestBed.inject(TransitService).assignmentImpact).mockRestore();
     page().selectedIndex.set(1);
-    page().nudgeSelected(0.001, 0);
+    changeSelected(0.001, 0);
     page().save();
     const req = http.expectOne(r => r.url === `${PATCH}/assignment-impact`);
     expect(req.request.params.get('pageSize')).toBe('20');
@@ -72,7 +72,7 @@ describe('GeometryEditorPage', () => {
   it('cancels a pending impact preview on destroy', () => {
     vi.mocked(TestBed.inject(TransitService).assignmentImpact).mockRestore();
     page().selectedIndex.set(1);
-    page().nudgeSelected(0.001, 0);
+    changeSelected(0.001, 0);
     page().save();
     const req = http.expectOne(r => r.url === `${PATCH}/assignment-impact`);
     fixture.destroy();
@@ -84,8 +84,7 @@ describe('GeometryEditorPage', () => {
     positions: () => Position[];
     dirty: () => boolean;
     validation: () => { valid: boolean };
-    selectedIndex: { set(value: number): void };
-    nudgeSelected(longitude: number, latitude: number): void;
+    selectedIndex: { (): number; set(value: number): void };
     removeSelected(): void;
     undo(): void;
     redo(): void;
@@ -98,16 +97,20 @@ describe('GeometryEditorPage', () => {
     importProblem: () => string | null;
     direction: () => { geometry: { coordinates: Position[] } } | null;
   };
+  function changeSelected(dx: number, dy: number) {
+    const point = page().positions()[page().selectedIndex()];
+    page().updateSelected(String(point[0] + dx), String(point[1] + dy));
+  }
   const positionsSignal = () =>
     (fixture.componentInstance as unknown as { positions: { set(v: Position[]): void } }).positions;
   const fileEvent = (text: string) =>
     ({ target: { files: [new File([text], 'line.geojson', { type: 'application/geo+json' })], value: 'x' } }) as unknown as Event;
   const lineGeoJson = JSON.stringify({ type: 'LineString', coordinates: [[123.8, 10.2], [123.81, 10.21]] });
 
-  /** Every user-reachable edit path: nudge, coordinates, remove, undo, redo, reset. */
+  /** Every user-reachable edit path: coordinates, remove, undo, redo, reset. */
   function attemptAllEdits() {
     page().selectedIndex.set(0);
-    page().nudgeSelected(0.01, 0.01);
+    changeSelected(0.01, 0.01);
     page().updateSelected('120', '14');
     page().removeSelected();
     page().undo();
@@ -117,16 +120,15 @@ describe('GeometryEditorPage', () => {
 
   it('focuses the whole selected place without editing or clearing the route draft', () => {
     const editor = fixture.componentInstance as unknown as {
-      map: {fitBounds: ReturnType<typeof vi.fn>; flyTo: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>};
-      mapReady: boolean; focusPlace(place: MapPlace): void; drawing(): boolean;
+      map: {fitBounds: ReturnType<typeof vi.fn>; flyTo: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>; getCanvas: () => HTMLCanvasElement};
+      mapReady: boolean; focusPlace(place: MapPlace): void;
     };
-    editor.map = {fitBounds: vi.fn(), flyTo: vi.fn(), remove: vi.fn()};
+    editor.map = {fitBounds: vi.fn(), flyTo: vi.fn(), remove: vi.fn(), getCanvas: () => document.createElement("canvas")};
     editor.mapReady = true;
     const original = page().positions();
     editor.focusPlace({id:'osm:R:1', name:'Cebu City', label:'Cebu City', lat:10.3, lng:123.9,
       viewport:{kind:'city',bounds:[123.8,10.2,124,10.4]}});
     expect(editor.map.fitBounds).toHaveBeenCalledWith([[123.8,10.2],[124,10.4]], expect.objectContaining({padding:40}));
-    expect(editor.drawing()).toBe(false);
     expect(page().positions()).toEqual(original);
     expect(page().dirty()).toBe(false);
     editor.focusPlace({id:'osm:N:1', name:'Parkmall', label:'Parkmall', lat:10.3, lng:123.9});
@@ -135,10 +137,36 @@ describe('GeometryEditorPage', () => {
     http.expectNone(PATCH);
   });
 
+  it('inserts a map click into the selected segment, keeps endpoints, and undoes it', () => {
+    const editor = fixture.componentInstance as unknown as {
+      map: { project: (p: Position) => {x:number;y:number}; unproject: (p: number[]) => {wrap(): {lng:number;lat:number}}; getCanvas: () => HTMLCanvasElement; remove(): void };
+      mapReady: boolean; editAtMapPoint(event: unknown):void; renderMap():void;
+    };
+    const origin = page().positions()[0];
+    editor.map = {
+      project: p => ({x:(p[0]-origin[0])*1000,y:(p[1]-origin[1])*1000}),
+      unproject: p => ({wrap:()=>({lng:origin[0]+p[0]/1000,lat:origin[1]+p[1]/1000})}),
+      getCanvas:()=>document.createElement('canvas'), remove:()=>undefined,
+    };
+    editor.mapReady = true;
+    vi.spyOn(editor,'renderMap').mockImplementation(()=>undefined);
+    const original = page().positions();
+    const [a,b] = original;
+    const x = (b[0]-a[0])*500, y = (b[1]-a[1])*500;
+    editor.editAtMapPoint({point:{x,y},lngLat:{wrap:()=>({lng:0,lat:0})}});
+    expect(page().positions()).toHaveLength(original.length+1);
+    expect(page().positions()[0]).toEqual(a);
+    expect(page().positions()[1][0]).toBeCloseTo((a[0]+b[0])/2);
+    expect(page().positions()[1][1]).toBeCloseTo((a[1]+b[1])/2);
+    expect(page().positions().slice(2)).toEqual(original.slice(1));
+    page().undo();
+    expect(page().positions()).toEqual(original);
+  });
+
   it('tracks deterministic draft edits with undo and redo', () => {
     const original = page().positions();
     page().selectedIndex.set(1);
-    page().nudgeSelected(0.001, 0);
+    changeSelected(0.001, 0);
     expect(page().positions()[1][0]).toBeCloseTo(original[1][0] + 0.001);
     expect(page().dirty()).toBe(true);
     page().undo();
@@ -174,7 +202,7 @@ describe('GeometryEditorPage', () => {
 
   it('PATCHes only geometry, adopts the server result, and clears the draft', async () => {
     page().selectedIndex.set(1);
-    page().nudgeSelected(0.001, 0);
+    changeSelected(0.001, 0);
     page().save();
     const request = http.expectOne(PATCH);
     expect(request.request.method).toBe('PATCH');
@@ -187,7 +215,7 @@ describe('GeometryEditorPage', () => {
 
   it('keeps an unsaved valid draft and surfaces a server or network failure', async () => {
     page().selectedIndex.set(1);
-    page().nudgeSelected(0.001, 0);
+    changeSelected(0.001, 0);
     page().save();
     http.expectOne(PATCH).flush(apiError('CONFLICT', 'Canonical geometry changed', 'req-geo'), {
       status: 409,
@@ -201,7 +229,7 @@ describe('GeometryEditorPage', () => {
   describe('E8-01 save concurrency', () => {
     function editAndCapture() {
       page().selectedIndex.set(1);
-      page().nudgeSelected(0.001, 0);
+      changeSelected(0.001, 0);
       return page().positions();
     }
 
@@ -245,7 +273,7 @@ describe('GeometryEditorPage', () => {
       closed.complete();
       http.expectNone(PATCH);
       expect(page().saving()).toBe(false);
-      page().nudgeSelected(0.001, 0);
+      changeSelected(0.001, 0);
       expect(page().positions()).not.toEqual(submitted);
     });
 
@@ -258,7 +286,7 @@ describe('GeometryEditorPage', () => {
       expect(page().positions()).toEqual(submitted);
       expect(page().dirty()).toBe(true);
       expect((fixture.componentInstance as unknown as { hasUnsavedChanges(): boolean }).hasUnsavedChanges()).toBe(true);
-      page().nudgeSelected(0.001, 0);
+      changeSelected(0.001, 0);
       expect(page().positions()).not.toEqual(submitted);
     });
 
@@ -299,6 +327,9 @@ describe('GeometryEditorPage', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('#canvas-notice-title')?.textContent).toContain('not automatically road-snapped');
       expect(el.querySelector('.map')?.getAttribute('aria-label')).toContain('append ordered waypoints');
+      expect(el.textContent).not.toContain('Explore map');
+      expect(el.textContent).not.toContain('Add waypoints');
+      expect(el.querySelector('[aria-label="Move vertex north"]')).toBeNull();
       expect(el.querySelector('input[type="file"]')).not.toBeNull();
       expect(el.querySelectorAll('fieldset input[type="number"]').length).toBe(2);
     });

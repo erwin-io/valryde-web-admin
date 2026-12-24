@@ -118,3 +118,25 @@ function extractGeometry(value: unknown): { type?: unknown; coordinates?: unknow
   }
   return candidate;
 }
+
+/** Hit-test the displayed line in pixels, returning the insertion index and projected point. */
+export function nearestSegment(
+  points: readonly { x: number; y: number }[],
+  pointer: { x: number; y: number },
+  tolerance: number,
+): { index: number; x: number; y: number } | null {
+  let best: { index: number; x: number; y: number } | null = null;
+  let distance = tolerance * tolerance;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (!lengthSquared) continue;
+    const t = ((pointer.x - a.x) * dx + (pointer.y - a.y) * dy) / lengthSquared;
+    if (t <= 0 || t >= 1) continue;
+    const x = a.x + t * dx, y = a.y + t * dy;
+    const d = (pointer.x - x) ** 2 + (pointer.y - y) ** 2;
+    if (d <= distance) { best = { index: i, x, y }; distance = d; }
+  }
+  return best;
+}

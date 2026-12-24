@@ -27,6 +27,8 @@ import {
   asLineString,
   clonePositions,
   movePosition,
+  insertPosition,
+  nearestSegment,
   parseLineStringGeoJson,
   removePosition,
   samePositions,
@@ -75,7 +77,6 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     destinationName: ['', [Validators.required, Validators.maxLength(160), Validators.pattern(/\S/)]],
     corridorM: [100, [Validators.required, Validators.min(1), Validators.max(5000), Validators.pattern(/^\d+$/)]],
   });
-  protected readonly drawing = signal(true);
   protected readonly coordinateProblem = signal<string | null>(null);
   private request?: Subscription;
   private created = false;
@@ -118,6 +119,8 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   private mapReady = false;
   private pendingPlace: MapPlace | null = null;
   private markers: Marker[] = [];
+  private insertionMarker: Marker | null = null;
+  private projectedPositions: { x: number; y: number }[] | null = null;
 
   @ViewChild('mapHost')
   set mapHost(host: ElementRef<HTMLDivElement> | undefined) {
@@ -144,6 +147,8 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private disposeMap(): void {
     clearTimeout(this.mapFallbackTimer);
+    this.hideInsertion();
+    this.projectedPositions = null;
     this.markers.forEach((marker) => marker.remove());
     this.markers = [];
     this.map?.remove();
@@ -238,7 +243,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   protected focusPlace(place: MapPlace): void {
     if (this.saving() || !placeCamera(place)) return;
-    this.drawing.set(false);
+    this.hideInsertion();
     if (!this.mapReady) { this.pendingPlace = place; return; }
     const map = this.map;
     if (!map) return;
@@ -253,17 +258,6 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     this.mapReady = true;
     this.renderMap(!place);
     if (place) this.focusPlace(place);
-  }
-
-  protected nudgeSelected(longitudeDelta: number, latitudeDelta: number): void {
-    const current = this.selectedPosition();
-    const index = this.selectedIndex();
-    if (!current || index === null) return;
-    const next: Position = [
-      Number((current[0] + longitudeDelta).toFixed(6)),
-      Number((current[1] + latitudeDelta).toFixed(6)),
-    ];
-    this.mutate(movePosition(this.positions(), index, next));
   }
 
   protected removeSelected(): void {
@@ -417,10 +411,11 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private setSaving(saving: boolean): void {
     this.saving.set(saving);
+    if (saving) this.hideInsertion();
     this.markers.forEach((marker) => marker.setDraggable(!saving));
   }
 
-  /** Single entry point for draft edits (map click, drag, nudge, coordinates, remove, reset, import). */
+  /** Single entry point for draft edits (map click, drag, insertion, coordinates, remove, reset, import). */
   private mutate(next: Position[]): void {
     if (this.saving()) {
       this.renderMarkers(); // snap a marker dragged during Save back to the locked draft
@@ -466,19 +461,63 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
         this.mapProblem.set('Basemap unavailable. The blank geometry canvas remains usable; use surveyed coordinates or import and verify street alignment before saving.');
         this.mapReady = false; map.setStyle(EMPTY_MAP_STYLE);
       }, 12000);
-      map.on('click', (event: MapMouseEvent) => {
-        if (!this.drawing() || this.saving()) return;
-        const { lng, lat } = event.lngLat.wrap();
-        if (Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90) this.addWaypoint([lng, lat]);
-      });
+      map.on('movestart', () => { this.projectedPositions = null; this.hideInsertion(); });
+      map.on('move', () => { this.projectedPositions = null; });
+      map.on('mouseout', () => this.hideInsertion());
+      map.on('mousemove', (event: MapMouseEvent) => this.previewInsertion(event));
+      map.on('click', (event: MapMouseEvent) => this.editAtMapPoint(event));
     } catch {
       this.mapProblem.set('The interactive map could not start. Coordinate controls and GeoJSON import remain available.');
     }
   }
 
+  private insertionAt(event: MapMouseEvent) {
+    const map = this.map;
+    if (!map || !this.mapReady || this.saving() || this.positions().length >= MAX_POSITIONS) return null;
+    this.projectedPositions ??= this.positions().map(point => map.project(point));
+    return nearestSegment(this.projectedPositions, event.point, 12);
+  }
+
+  private hideInsertion(): void {
+    this.insertionMarker?.remove();
+    this.insertionMarker = null;
+    if (this.map) this.map.getCanvas().style.cursor = '';
+  }
+
+  private previewInsertion(event: MapMouseEvent): void {
+    const map = this.map;
+    if (!map || map.isMoving()) { this.hideInsertion(); return; }
+    const hit = this.insertionAt(event);
+    if (!hit) { this.hideInsertion(); return; }
+    const point = map.unproject([hit.x, hit.y]).wrap();
+    if (!this.insertionMarker) {
+      const element = document.createElement('div');
+      element.className = 'geometry-insertion';
+      element.textContent = '+';
+      element.setAttribute('aria-hidden', 'true');
+      this.insertionMarker = new maplibregl.Marker({ element }).setLngLat(point).addTo(map);
+    } else this.insertionMarker.setLngLat(point);
+    map.getCanvas().style.cursor = 'copy';
+  }
+
+  private editAtMapPoint(event: MapMouseEvent): void {
+    if (this.saving() || this.positions().length >= MAX_POSITIONS) return;
+    const hit = this.insertionAt(event);
+    const point = hit && this.map ? this.map.unproject([hit.x, hit.y]).wrap() : event.lngLat.wrap();
+    const { lng, lat } = point;
+    if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lat) > 90) return;
+    this.hideInsertion();
+    if (hit) {
+      this.selectedIndex.set(hit.index);
+      this.mutate(insertPosition(this.positions(), hit.index, [lng, lat]));
+    } else this.addWaypoint([lng, lat]);
+  }
+
   private renderMap(fit = false): void {
     const map = this.map;
     if (!map || !this.mapReady) return;
+    this.projectedPositions = null;
+    this.hideInsertion();
     const official = asLineString(this.direction()?.geometry.coordinates ?? []);
     const draft = asLineString(this.positions());
     this.setLine('official-line', official, '#59636d', 6, 0.45);
@@ -512,10 +551,10 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       button.type = 'button';
       button.className = `geometry-vertex${index === this.selectedIndex() ? ' selected' : ''}${index === 0 ? ' origin' : ''}${this.positions().length > 1 && index === this.positions().length - 1 ? ' destination' : ''}`;
       const endpoint = index === 0 ? ` Origin: ${this.direction()?.originName ?? this.form.controls.originName.value}.` : index === this.positions().length - 1 ? ` Destination: ${this.direction()?.destinationName ?? this.form.controls.destinationName.value}.` : '';
-      button.setAttribute('aria-label', `Vertex ${index + 1}.${endpoint}`);
+      button.setAttribute('aria-label', `Waypoint ${index + 1}.${endpoint}`);
       button.title = `Waypoint ${index + 1}${endpoint}`;
-      if (this.positions().length <= 99) {
-        button.textContent = String(index + 1);
+      if (index === 0 || index === this.positions().length - 1 || this.positions().length <= 99) {
+        button.textContent = index === 0 ? 'A' : index === this.positions().length - 1 ? 'B' : String(index + 1);
         button.style.fontSize = '9px';
         button.style.fontWeight = '600';
         button.style.lineHeight = '1';
@@ -524,9 +563,24 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
         event.stopPropagation();
         this.select(index);
       });
-      const marker = new maplibregl.Marker({ element: button, draggable: !this.saving() }).setLngLat(position).addTo(this.map!);
+      button.addEventListener('keydown', (event) => {
+        if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!this.saving()) { this.selectedIndex.set(index); this.removeSelected(); }
+      });
+      const endpointPin = index === 0 || index === this.positions().length - 1;
+      const marker = new maplibregl.Marker({ element: button, draggable: !this.saving(),
+        ...(endpointPin ? { anchor: 'bottom' as const, offset: [0, -7] as [number, number] } : {}) }).setLngLat(position).addTo(this.map!);
+      marker.on('dragstart', () => this.hideInsertion());
+      marker.on('drag', () => {
+        if (this.saving()) return;
+        const point = marker.getLngLat().wrap();
+        const draft = asLineString(movePosition(this.positions(), index, [point.lng, point.lat]));
+        this.setLine('draft-line', draft, this.route()?.routeColorHex ?? '#006b67', 4, 0.95);
+      });
       marker.on('dragend', () => {
-        const point = marker.getLngLat();
+        const point = marker.getLngLat().wrap();
         this.selectedIndex.set(index);
         this.mutate(movePosition(this.positions(), index, [point.lng, point.lat]));
       });

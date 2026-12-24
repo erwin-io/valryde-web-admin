@@ -3,6 +3,7 @@ import {
   asLineString,
   insertPosition,
   movePosition,
+  nearestSegment,
   parseLineStringGeoJson,
   removePosition,
   samePositions,
@@ -67,5 +68,18 @@ describe('geometry validation and import', () => {
     expect(result.valid).toBe(false);
     expect(result.errors).toContain('Vertex 1 longitude must be between -180 and 180.');
     expect(result.errors[1]).toContain('[longitude, latitude] order');
+  });
+});
+
+describe('screen-space line insertion', () => {
+  const path = [{x:0,y:0},{x:100,y:0},{x:100,y:100}];
+  it('chooses the nearest segment and correct insertion index', () => {
+    expect(nearestSegment(path,{x:40,y:6},12)).toEqual({index:1,x:40,y:0});
+    expect(nearestSegment(path,{x:95,y:35},12)).toEqual({index:2,x:100,y:35});
+  });
+  it('ignores off-line clicks, endpoints and collapsed segments', () => {
+    expect(nearestSegment(path,{x:50,y:30},12)).toBeNull();
+    expect(nearestSegment(path,{x:0,y:0},12)).toBeNull();
+    expect(nearestSegment([{x:0,y:0},{x:0,y:0}],{x:0,y:0},12)).toBeNull();
   });
 });

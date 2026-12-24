@@ -34,18 +34,16 @@
           </div>
           <app-map-place-search class="location-search" [locked]="saving()" (placeSelected)="focusPlace($event)" />
           <div class="map-tools" role="group" aria-label="Map editing tools">
-            <button mat-stroked-button type="button" [disabled]="saving()" [attr.aria-pressed]="drawing()" (click)="drawing.set(true)"><mat-icon>add_location</mat-icon> Add waypoints</button>
-            <button mat-stroked-button type="button" [disabled]="saving()" [attr.aria-pressed]="!drawing()" (click)="drawing.set(false)"><mat-icon>pan_tool</mat-icon> Explore map</button>
             <button mat-button type="button" [disabled]="!positions().length" (click)="fit()"><mat-icon>center_focus_strong</mat-icon> Fit route</button>
           </div>
-          <p class="map-note" id="canvas-notice-title">Waypoints connect manually in order, not automatically road-snapped. Add points along the actual streets and turns, or import vetted road-following GeoJSON.</p>
+          <p class="map-note" id="canvas-notice-title">Click the map to add, click the + on a route segment to insert, drag pins to move them, or drag the map to pan. Waypoints connect manually, not automatically road-snapped.</p>
           <div
             #mapHost
             class="map"
-            [class.locked]="saving()" [class.drawing]="drawing()"
+            [class.locked]="saving()"
             role="application"
             aria-describedby="canvas-notice-title"
-            aria-label="Interactive route map. In Add waypoints mode click to append ordered waypoints. Drag a waypoint to move it."
+            aria-label="Interactive route map. Click to append ordered waypoints, click a line segment to insert, drag a waypoint to move it, or drag the map to pan."
           ></div>
           @if (saving()) {
             <p class="map-note" role="status">Saving… editing is paused until the save finishes.</p>
@@ -76,6 +74,12 @@
           <p class="vertex-count">{{ positions().length | number }} / {{ maxPositions | number }}</p>
 
           <p class="field-help">{{ positions().length ? 'Selected waypoint ' + ((selectedIndex() ?? 0) + 1) + ' of ' + positions().length : 'No waypoints yet' }}</p>
+          <p class="field-help">A marks the origin; B marks the destination. Select or drag a waypoint directly on the map.</p>
+          @if (selectedPosition()) {
+            <button mat-button type="button" class="remove" [disabled]="saving()" (click)="removeSelected()"><mat-icon>delete</mat-icon> Remove selected waypoint</button>
+          }
+          <details class="advanced">
+            <summary>Advanced coordinates and GeoJSON import</summary>
           <div class="toolbar">
             <button mat-stroked-button type="button" [disabled]="selectedIndex() === null || selectedIndex() === 0" (click)="selectPrevious()"><mat-icon>chevron_left</mat-icon> Previous</button>
             <button mat-stroked-button type="button" [disabled]="selectedIndex() === null || selectedIndex() === positions().length - 1" (click)="selectNext()">Next <mat-icon>chevron_right</mat-icon></button>
@@ -83,7 +87,7 @@
 
           @if (selectedPosition(); as position) {
             <fieldset>
-              <legend>Vertex {{ selectedIndex()! + 1 }} {{ selectedIndex() === 0 ? '· Origin' : selectedIndex() === positions().length - 1 ? '· Destination' : '' }}</legend>
+              <legend>Waypoint {{ selectedIndex()! + 1 }} {{ selectedIndex() === 0 ? '· Origin' : selectedIndex() === positions().length - 1 ? '· Destination' : '' }}</legend>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Longitude</mat-label>
                 <input matInput #longitude type="number" step="0.000001" [value]="position[0]" [disabled]="saving()" />
@@ -93,20 +97,12 @@
                 <input matInput #latitude type="number" step="0.000001" [value]="position[1]" [disabled]="saving()" />
               </mat-form-field>
               <button mat-stroked-button type="button" [disabled]="saving()" (click)="updateSelected(longitude.value, latitude.value)">Apply coordinates</button>
-              <div class="nudge" role="group" aria-label="Move selected vertex in small steps">
-                <button mat-icon-button type="button" [disabled]="saving()" aria-label="Move vertex north" (click)="nudgeSelected(0, 0.0001)"><mat-icon>north</mat-icon></button>
-                <button mat-icon-button type="button" [disabled]="saving()" aria-label="Move vertex west" (click)="nudgeSelected(-0.0001, 0)"><mat-icon>west</mat-icon></button>
-                <button mat-icon-button type="button" [disabled]="saving()" aria-label="Move vertex east" (click)="nudgeSelected(0.0001, 0)"><mat-icon>east</mat-icon></button>
-                <button mat-icon-button type="button" [disabled]="saving()" aria-label="Move vertex south" (click)="nudgeSelected(0, -0.0001)"><mat-icon>south</mat-icon></button>
-              </div>
-              <button mat-button type="button" class="remove" [disabled]="saving()" (click)="removeSelected()"><mat-icon>delete</mat-icon> Remove selected vertex</button>
             </fieldset>
           } @else {
             <p class="unavailable">Click the map to add the origin waypoint, then add the remaining route points.</p>
           }
 
-          <details class="advanced">
-            <summary>Advanced coordinates and GeoJSON import</summary>
+
             <div class="direction-fields">
               <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add longitude</mat-label><input matInput #newLongitude type="number" step="0.000001" [disabled]="saving()" /></mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add latitude</mat-label><input matInput #newLatitude type="number" step="0.000001" [disabled]="saving()" /></mat-form-field>
