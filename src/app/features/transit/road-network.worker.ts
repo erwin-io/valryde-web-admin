@@ -11,7 +11,15 @@ let graph: RoadNetworkGraph | null = null;
 const MAX_DECODED_BYTES = 50_000_000;
 
 async function decode(bytes: ArrayBuffer): Promise<RoadNetworkDataset> {
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  // The shared Cloudinary asset is a valid JSON envelope with compressed geodata.
+  const envelope: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  if (!envelope || typeof envelope !== 'object' || !('format' in envelope) || envelope.format !== 'valryde-road-package-v1' ||
+      !('encoding' in envelope) || envelope.encoding !== 'gzip-base64' || !('data' in envelope) ||
+      typeof envelope.data !== 'string' || envelope.data.length > 10_000_000 ||
+      envelope.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(envelope.data)) throw new Error('Invalid road package');
+  const compressed = Uint8Array.from(atob(envelope.data), char => char.charCodeAt(0));
+  if (compressed[0] !== 0x1f || compressed[1] !== 0x8b) throw new Error('Invalid compressed road package');
+  const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {

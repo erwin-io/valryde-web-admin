@@ -1,10 +1,11 @@
 import { validActive,validPackage, type ActiveRoadNetwork } from './road-network.service';
 describe('shared road network integrity',()=>{
   const active:ActiveRoadNetwork={region:'cebu',sha256:'a'.repeat(64),bytes:3,sourceDate:'2026-12-23',version:'123',
-    url:'https://res.cloudinary.com/valryde/raw/upload/v123/valryde/road-network/cebu-current.bin'};
+    url:'https://res.cloudinary.com/valryde/raw/upload/v123/valryde/road-network/cebu-current.json'};
   it('only accepts the exact versioned Cloudinary path',()=>{
     expect(validActive(active)).toBe(true);
-    expect(validActive({...active,url:'https://evil.test/cebu-current.bin'})).toBe(false);
+    expect(validActive({...active,url:active.url.replace('.json','.bin')})).toBe(false);
+    expect(validActive({...active,url:'https://evil.test/cebu-current.json'})).toBe(false);
     expect(validActive({...active,url:active.url.replace('/v123/','/v124/')})).toBe(false);
     expect(validActive({...active,bytes:10000001})).toBe(false);
   });

@@ -23,7 +23,7 @@ export function validActive(value: ActiveRoadNetwork): boolean {
   try {
     const url = new URL(value.url);
     return url.origin === 'https://res.cloudinary.com' && !url.username && !url.password && !url.search && !url.hash &&
-      new RegExp('^/[a-zA-Z0-9_-]+/raw/upload/v' + value.version + '/valryde/road-network/cebu-current\\.bin$').test(url.pathname);
+      new RegExp('^/[a-zA-Z0-9_-]+/raw/upload/v' + value.version + '/valryde/road-network/cebu-current\\.json$').test(url.pathname);
   } catch { return false; }
 }
 
