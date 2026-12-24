@@ -1,0 +1,6 @@
+.dataset-grid { display:grid; grid-template-columns:minmax(0, 720px); gap:16px; }
+dl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:12px 20px; margin:20px 0; }
+dt { color:var(--vr-text-secondary); }
+dd { margin:0; overflow-wrap:anywhere; font-weight:500; }
+.hint { color:var(--vr-text-secondary); font:var(--mat-sys-body-small); }
+mat-card-actions { padding:16px; }

@@ -190,6 +190,35 @@ describe('GeometryEditorPage', () => {
     expect(editor.originExtension()).toBe('hidden');
   });
 
+  it('keeps snapped anchors separate from curved geometry and saves the road curve', async () => {
+    const editor=fixture.componentInstance as unknown as {
+      roadSession: {route: (points:Position[])=>Promise<{covered:boolean; route:{waypoints:Position[];geometry:Position[];legs:Position[][]}}>;close():void};
+      addWaypoint(p:Position):void;
+      canonicalPositions():Position[];
+      routing():boolean;
+    };
+    const original=page().positions();
+    const end:Position=[123.91,10.31],mid:Position=[123.903,10.309];
+    const anchors=[...original,end],geometry=[...original,mid,end];
+    const legs=original.slice(1).map((p,i)=>[original[i],p]);legs.push([original.at(-1)!,mid,end]);
+    editor.roadSession={route:async()=>({covered:true,route:{waypoints:anchors,geometry,legs}}),close:()=>undefined};
+    editor.addWaypoint(end);
+    expect(editor.routing()).toBe(true);
+    await fixture.whenStable();
+    expect(page().positions()).toEqual(anchors);
+    expect(editor.canonicalPositions()).toEqual(geometry);
+    page().undo();
+    expect(editor.canonicalPositions()).toEqual(original);
+    page().redo();
+    expect(editor.canonicalPositions()).toEqual(geometry);
+    page().save();
+    const request=http.expectOne(PATCH);
+    expect(request.request.body.geometry.coordinates).toEqual(geometry);
+    request.flush({direction:direction({geometry:request.request.body.geometry})});
+    expect(page().positions()).toEqual(anchors);
+    expect(page().dirty()).toBe(false);
+  });
+
   it('tracks deterministic draft edits with undo and redo', () => {
     const original = page().positions();
     page().selectedIndex.set(1);

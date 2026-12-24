@@ -1,0 +1,29 @@
+<app-page-header title="Road network data" description="Import the prepared Cebu OpenStreetMap dataset for automatic road-following in the direction editor." [breadcrumbs]="[{label:'System Administration'},{label:'Road network data'}]">
+  <button mat-stroked-button type="button" [disabled]="loading() || importing()" (click)="load()"><mat-icon>refresh</mat-icon> Refresh status</button>
+</app-page-header>
+@if (loading() && !status()) {
+  <app-page-state kind="loading" title="Checking road network…" />
+} @else {
+  @if (problem(); as error) { <app-page-state kind="error" [problem]="error" title="Road network could not be checked or imported" (retry)="load()" /> }
+  @if (status(); as s) {
+    <div class="dataset-grid">
+      <mat-card appearance="outlined"><mat-card-header><mat-card-title>Cebu Province</mat-card-title><mat-card-subtitle>Includes Cebu City, Mandaue and Lapu-Lapu · POC</mat-card-subtitle></mat-card-header>
+        <mat-card-content>
+          <dl>
+            <dt>Data provider</dt><dd>OpenStreetMap</dd>
+            <dt>Storage connection</dt><dd>{{s.available ? 'Available' : 'Not configured'}}</dd>
+            <dt>Prepared snapshot</dt><dd>{{s.prepared?.sourceDate || 'Not prepared'}}</dd>
+            <dt>Prepared file size</dt><dd>{{s.prepared ? ((s.prepared.bytes / 1000000 | number:'1.2-2') + ' MB') : '—'}}</dd>
+            <dt>Active shared snapshot</dt><dd>{{s.active?.sourceDate || 'Not imported'}}</dd>
+            <dt>Active version</dt><dd>{{s.active?.version || '—'}}</dd>
+          </dl>
+          <p class="hint">Import activates the prepared snapshot for all Admins. It does not fetch or rebuild the whole Philippines during the request, nor edit any saved route. This POC uses mapped road rules, not live closures or congestion.</p>
+          <p class="hint">Source: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a>, Geofabrik Philippines extract.</p>
+        </mat-card-content>
+        <mat-card-actions>
+          <button mat-flat-button type="button" [disabled]="loading() || importing() || !s.available || !s.prepared || s.active?.sha256 === s.prepared.sha256" (click)="import()"><mat-icon>cloud_download</mat-icon> {{s.active?.sha256 === s.prepared?.sha256 && s.prepared ? 'Already imported' : 'Import Cebu road network'}}</button>
+        </mat-card-actions>
+      </mat-card>
+    </div>
+  }
+}

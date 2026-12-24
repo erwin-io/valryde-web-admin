@@ -50,6 +50,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: 'System Administration',
     items: [
+      { label: 'Road network data', icon: 'route', route: '/system/road-network' },
       { label: 'Operational snapshot', icon: 'monitor_heart', route: '/system/reports/operations' },
       { label: 'Transit snapshot', icon: 'table_view', route: '/system/reports/transit' },
       { label: 'Tracking reports', icon: 'analytics', route: '/system/reports/tracking' },

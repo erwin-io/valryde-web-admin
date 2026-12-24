@@ -20,6 +20,7 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/app-shell').then((m) => m.AppShell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'system/road-network', title: 'Road network data · Valryde Admin', loadComponent: () => import('./features/transit/road-network.page').then(m => m.RoadNetworkPage) },
       { path: 'system/reports/tracking', title: 'Tracking reports | Valryde Admin', loadComponent: () => import('./features/reports/tracking-reports.page').then(m => m.TrackingReportsPage) },
       { path: 'tracking/deviations', title: 'Route deviations | Valryde Admin', loadComponent: () => import('./features/deviations/deviation.page').then(m => m.DeviationPage) },
       { path: 'fleet/gps-devices', title: 'GPS devices | Valryde Admin', loadComponent: () => import('./features/gps-inventory/gps-inventory.page').then(m => m.GpsInventoryPage) },

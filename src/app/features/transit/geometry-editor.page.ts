@@ -38,6 +38,8 @@ import { AdminTransitRoute, RouteDirection } from './transit.models';
 import { TransitService } from './transit.service';
 import { MapPlace, MapPlaceSearch, placeCamera } from './map-place-search';
 import { PlaceLabelField } from './place-label-field';
+import { RoadNetworkService, RoadNetworkSession } from './road-network.service';
+import { cloneShape, insertionAnchorIndex, manualShape, savedRoadDraft, validRoadResult, type RoadShape, type RouteDraft } from './road-route-draft';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 
@@ -68,6 +70,10 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly mapEnabled = inject(GEOMETRY_MAP_ENABLED);
+  private readonly networks = inject(RoadNetworkService);
+  private roadSession: RoadNetworkSession | null = null;
+  private destroyed = false;
+  private draftEpoch = 0;
 
   readonly directionId = input('');
   readonly routeId = input('');
@@ -90,16 +96,22 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   protected readonly importProblem = signal<string | null>(null);
   protected readonly mapProblem = signal<string | null>(null);
   protected readonly saving = signal(false);
+  protected readonly routing = signal(false);
+  protected readonly roadSourceDate = signal<string | null>(null);
+  protected readonly snapProblem = signal<string | null>(null);
+  protected readonly editingLocked = computed(() => this.saving() || this.routing());
   protected readonly route = signal<AdminTransitRoute | null>(null);
   protected readonly direction = signal<RouteDirection | null>(null);
   protected readonly positions = signal<Position[]>([]);
   protected readonly selectedIndex = signal<number | null>(null);
-  protected readonly undoStack = signal<Position[][]>([]);
-  protected readonly redoStack = signal<Position[][]>([]);
-  protected readonly validation = computed(() => validatePositions(this.positions()));
+  private readonly roadShape = signal<RoadShape | null>(null);
+  protected readonly canonicalPositions = computed(() => this.roadShape()?.geometry ?? this.positions());
+  protected readonly undoStack = signal<RouteDraft[]>([]);
+  protected readonly redoStack = signal<RouteDraft[]>([]);
+  protected readonly validation = computed(() => validatePositions(this.canonicalPositions()));
   protected readonly dirty = computed(() => {
     const original = this.direction()?.geometry.coordinates ?? [];
-    return !samePositions(this.positions(), original);
+    return !samePositions(this.canonicalPositions(), original);
   });
   protected readonly selectedPosition = computed(() => {
     const index = this.selectedIndex();
@@ -136,15 +148,29 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       const routeId = this.routeId(), directionId = this.directionId();
       untracked(() => {
         this.created = false;
+        this.draftEpoch++; this.routing.set(false); this.roadShape.set(null); this.snapProblem.set(null);
         this.form.reset({ directionLabel: '', originName: '', destinationName: '', corridorM: 100 });
         this.positions.set([]); this.selectedIndex.set(null);
         this.undoStack.set([]); this.redoStack.set([]);
         this.load(routeId, directionId);
       });
     });
+    if (this.mapEnabled) void this.loadRoadNetwork();
+  }
+
+  private async loadRoadNetwork(): Promise<void> {
+    const session = await this.networks.open();
+    if (this.destroyed) { session?.close(); return; }
+    this.roadSession = session;
+    this.roadSourceDate.set(session?.active.sourceDate ?? null);
+    if (session && this.state() === 'ready' && !this.dirty() && !this.undoStack().length && !this.redoStack().length) {
+      this.installSaved(this.direction()?.geometry.coordinates ?? []);
+      this.renderMap();
+    }
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true; this.draftEpoch++; this.roadSession?.close();
     this.disposeMap();
   }
 
@@ -160,11 +186,12 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.created && (this.dirty() || (this.creating() && this.form.dirty));
+    return !this.created && (this.dirty() || this.routing() || (this.creating() && this.form.dirty));
   }
 
   protected load(routeId = this.routeId(), directionId = this.directionId()): void {
     this.request?.unsubscribe();
+    this.draftEpoch++;this.routing.set(false);this.snapProblem.set(null);
     this.route.set(null); this.direction.set(null);
     this.state.set('loading');
     this.problem.set(null);
@@ -179,7 +206,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
           const direction = route?.directions.find(candidate => candidate.id === directionId) ?? null;
           this.route.set(route);
           this.direction.set(direction);
-          this.positions.set(clonePositions(direction?.geometry.coordinates ?? []));
+          this.installSaved(direction?.geometry.coordinates ?? []);
           this.selectedIndex.set(direction?.geometry.coordinates.length ? 0 : null);
           this.undoStack.set([]);
           this.redoStack.set([]);
@@ -231,17 +258,13 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   protected addWaypoint(point: Position): void {
-    if (this.saving() || this.positions().length >= MAX_POSITIONS) return;
-    this.mutate(appendPosition(this.positions(), point));
-    this.selectedIndex.set(this.positions().length - 1);
-    this.renderMap();
+    if (this.editingLocked() || this.positions().length >= MAX_POSITIONS) return;
+    this.mutate(appendPosition(this.positions(), point), true, this.positions().length);
   }
 
   protected clear(): void {
-    if (this.saving()) return;
-    this.mutate([]);
-    this.selectedIndex.set(null);
-    this.renderMap();
+    if (this.editingLocked()) return;
+    this.mutate([], false, null, true);
   }
 
   protected fit(): void { this.renderMap(true); }
@@ -268,39 +291,34 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   protected removeSelected(): void {
     const index = this.selectedIndex();
     if (index === null) return;
-    this.mutate(removePosition(this.positions(), index));
-    const lastIndex = this.positions().length - 1;
-    this.selectedIndex.set(lastIndex >= 0 ? Math.min(index, lastIndex) : null);
-    this.renderMap();
+    const next = removePosition(this.positions(), index);
+    this.mutate(next, true, next.length ? Math.min(index,next.length-1) : null);
   }
 
   protected undo(): void {
     this.cancelOriginExtension();
     const previous = this.undoStack().at(-1);
-    if (!previous || this.saving()) return;
-    this.redoStack.update((stack) => [...stack, clonePositions(this.positions())]);
-    this.undoStack.update((stack) => stack.slice(0, -1));
-    this.positions.set(clonePositions(previous));
-    this.clampSelection();
-    this.renderMap();
+    if (!previous || this.editingLocked()) return;
+    this.redoStack.update(stack => [...stack,this.snapshot()]);
+    this.undoStack.update(stack => stack.slice(0,-1));
+    this.restore(previous);
   }
 
   protected redo(): void {
     this.cancelOriginExtension();
     const next = this.redoStack().at(-1);
-    if (!next || this.saving()) return;
-    this.undoStack.update((stack) => [...stack, clonePositions(this.positions())]);
-    this.redoStack.update((stack) => stack.slice(0, -1));
-    this.positions.set(clonePositions(next));
-    this.clampSelection();
-    this.renderMap();
+    if (!next || this.editingLocked()) return;
+    this.undoStack.update(stack => [...stack,this.snapshot()]);
+    this.redoStack.update(stack => stack.slice(0,-1));
+    this.restore(next);
   }
 
   protected reset(): void {
-    const original = clonePositions(this.direction()?.geometry.coordinates ?? []);
-    if (samePositions(original, this.positions())) return;
-    this.mutate(original);
-    this.selectedIndex.set(original.length ? 0 : null);
+    if (this.editingLocked()) return;
+    const original=clonePositions(this.direction()?.geometry.coordinates??[]);
+    if (samePositions(original,this.canonicalPositions())) return;
+    const restored=this.roadSession?savedRoadDraft(original):{anchors:original,shape:null};
+    this.applyDraft(restored.anchors,restored.shape,restored.anchors.length?0:null);
     this.renderMap(true);
   }
 
@@ -309,7 +327,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.saving()) return;
+    if (!file || this.editingLocked()) return;
     if (file.size > MAX_GEOJSON_BYTES) {
       this.importProblem.set('The GeoJSON file exceeds the 1 MiB import limit.');
       return;
@@ -317,12 +335,12 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     try {
       const parsed = parseLineStringGeoJson(JSON.parse(await file.text()) as unknown);
       // A Save may have started while the file was being read; mutate() refuses edits during Save.
-      if (this.saving()) {
+      if (this.editingLocked()) {
         this.importProblem.set('The import was not applied because a save started. Import again after it finishes.');
         return;
       }
-      this.mutate(parsed);
-      this.selectedIndex.set(0);
+      const draft=this.roadSession?savedRoadDraft(parsed):{anchors:parsed,shape:null};
+      this.applyDraft(draft.anchors,draft.shape,0);
       this.renderMap(true);
     } catch (error) {
       this.importProblem.set(error instanceof Error ? error.message : 'The GeoJSON file could not be read.');
@@ -338,9 +356,9 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     if (this.creating()) { this.create(); return; }
     const direction = this.direction();
     const route = this.route();
-    if (this.saving() || !direction || !route || !this.dirty() || !this.validation().valid) return;
+    if (this.editingLocked() || !direction || !route || !this.dirty() || !this.validation().valid) return;
 
-    const submitted = clonePositions(this.positions());
+    const submitted = clonePositions(this.canonicalPositions());
     this.saveProblem.set(null);
     this.setSaving(true);
     this.service.assignmentImpact(direction.id)
@@ -360,8 +378,8 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       .subscribe({
         next: (saved) => {
           this.direction.set(saved);
-          if (samePositions(this.positions(), submitted)) {
-            this.positions.set(clonePositions(saved.geometry.coordinates));
+          if (samePositions(this.canonicalPositions(), submitted)) {
+            if (!this.roadShape() || !samePositions(saved.geometry.coordinates, submitted)) this.installSaved(saved.geometry.coordinates);
             this.undoStack.set([]);
             this.redoStack.set([]);
             this.snackBar.open('Canonical route line saved.', 'Dismiss', { duration: 5000 });
@@ -377,7 +395,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private create(): void {
     const route = this.route();
-    if (this.saving() || this.created || this.state() !== 'ready' || !route || route.id !== this.routeId()) return;
+    if (this.editingLocked() || this.created || this.state() !== 'ready' || !route || route.id !== this.routeId()) return;
     this.saveProblem.set(null);
     this.form.markAllAsTouched();
     if (this.form.invalid || !this.validation().valid) return;
@@ -387,7 +405,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       return;
     }
     const input = { directionLabel: value.directionLabel.trim(), originName: value.originName.trim(),
-      destinationName: value.destinationName.trim(), corridorM: value.corridorM, geometry: asLineString(this.positions()) };
+      destinationName: value.destinationName.trim(), corridorM: value.corridorM, geometry: asLineString(this.canonicalPositions()) };
     this.setSaving(true);
     this.form.disable();
     this.progress.run(() => this.service.createDirection(route.id, input)).pipe(
@@ -422,18 +440,51 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     this.markers.forEach((marker) => marker.setDraggable(!saving));
   }
 
-  /** Single entry point for draft edits (map click, drag, insertion, coordinates, remove, reset, import). */
-  private mutate(next: Position[]): void {
-    if (this.saving()) {
-      this.renderMarkers(); // snap a marker dragged during Save back to the locked draft
-      return;
-    }
-    this.cancelOriginExtension();
-    if (samePositions(next, this.positions())) return;
-    this.undoStack.update((stack) => [...stack.slice(-99), clonePositions(this.positions())]);
+  private snapshot(): RouteDraft { return {anchors:clonePositions(this.positions()),shape:cloneShape(this.roadShape())}; }
+  private restore(draft:RouteDraft):void {
+    this.positions.set(clonePositions(draft.anchors));this.roadShape.set(cloneShape(draft.shape));
+    this.snapProblem.set(null);this.clampSelection();this.renderMap();
+  }
+  private installSaved(geometry:Position[]):void {
+    const draft=this.roadSession?savedRoadDraft(geometry):{anchors:clonePositions(geometry),shape:null};
+    this.positions.set(draft.anchors);this.roadShape.set(draft.shape);this.clampSelection();
+  }
+  private applyDraft(next:Position[],shape:RoadShape|null,selection:number|null=this.selectedIndex()):void {
+    const nextGeometry=shape?.geometry??next;
+    if (samePositions(next,this.positions())&&samePositions(nextGeometry,this.canonicalPositions())) {this.renderMap();return;}
+    if(nextGeometry.length>MAX_POSITIONS) {this.snapProblem.set('The route exceeds the geometry point limit.');this.renderMap();return;}
+    this.undoStack.update(stack=>[...stack.slice(-99),this.snapshot()]);
     this.redoStack.set([]);
-    this.positions.set(clonePositions(next));
+    this.positions.set(clonePositions(next));this.roadShape.set(cloneShape(shape));
+    this.selectedIndex.set(selection);this.clampSelection();this.renderMap();
+  }
+
+  /** Drop/drag release routes in the worker; manual coordinates/import preserve explicit geometry. */
+  private mutate(next: Position[], shouldSnap=false,selection:number|null=this.selectedIndex(),replaceShape=false): void {
+    if (this.editingLocked()) { this.renderMarkers(); return; }
+    this.cancelOriginExtension();this.snapProblem.set(null);
+    if (samePositions(next,this.positions())) {this.renderMap();return;}
+    const manual=replaceShape?null:manualShape(this.positions(),this.roadShape(),next);
+    const session=this.roadSession;
+    if(!shouldSnap||!session||!next.length){this.applyDraft(next,manual,selection);return;}
+    if(next.length>150){this.applyDraft(next,manual,selection);return;}
+    const epoch=this.draftEpoch;
+    this.routing.set(true);
     this.renderMap();
+    void session.route(clonePositions(next)).then(match=>{
+      if(this.destroyed||epoch!==this.draftEpoch)return;
+      this.routing.set(false);
+      if(!match.covered){this.applyDraft(next,manual,selection);return;}
+      if(!match.route||!validRoadResult(match.route,next,MAX_POSITIONS)){
+        this.snapProblem.set('No safe connected road match. Move the point closer to the intended road and try again.');
+        this.renderMap();return;
+      }
+      this.applyDraft(match.route.waypoints,{geometry:match.route.geometry,legs:match.route.legs},selection);
+    }).catch(()=>{
+      if(this.destroyed||epoch!==this.draftEpoch)return;
+      this.routing.set(false);this.snapProblem.set('Road correction did not complete. The previous draft was kept.');
+      this.roadSession?.close();this.roadSession=null;this.roadSourceDate.set(null);this.renderMap();
+    });
   }
 
   private clampSelection(): void {
@@ -488,7 +539,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   private showOriginExtension(): void {
-    if (this.saving() || !this.positions().length || this.positions().length >= MAX_POSITIONS) return;
+    if (this.editingLocked() || !this.positions().length || this.positions().length >= MAX_POSITIONS) return;
     this.originExtension.set('ready');
     this.renderOriginAction();
   }
@@ -497,7 +548,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     this.originActionMarker?.remove();
     this.originActionMarker = null;
     const origin = this.positions()[0];
-    if (!this.map || !this.mapReady || !origin || this.saving() || this.originExtension() === 'hidden') return;
+    if (!this.map || !this.mapReady || !origin || this.editingLocked() || this.originExtension() === 'hidden') return;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'geometry-origin-action';
@@ -507,7 +558,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     button.setAttribute('aria-label', button.title);
     button.addEventListener('click', event => {
       event.stopPropagation();
-      if (this.saving()) return;
+      if (this.editingLocked()) return;
       if (this.originExtension() === 'armed') { this.cancelOriginExtension(); return; }
       this.hideInsertion();
       this.originExtension.set('armed');
@@ -519,7 +570,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private previewOrigin(event: MapMouseEvent): void {
     const map = this.map;
-    if (!map || map.isMoving() || this.saving()) { this.hideInsertion(); return; }
+    if (!map || map.isMoving() || this.editingLocked()) { this.hideInsertion(); return; }
     const point = event.lngLat.wrap();
     if (!Number.isFinite(point.lng) || !Number.isFinite(point.lat)) { this.hideInsertion(); return; }
     if (!this.insertionMarker) {
@@ -534,8 +585,8 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private insertionAt(event: MapMouseEvent) {
     const map = this.map;
-    if (!map || !this.mapReady || this.saving() || this.positions().length >= MAX_POSITIONS) return null;
-    this.projectedPositions ??= this.positions().map(point => map.project(point));
+    if (!map || !this.mapReady || this.editingLocked() || this.positions().length >= MAX_POSITIONS) return null;
+    this.projectedPositions ??= this.canonicalPositions().map(point => map.project(point));
     return nearestSegment(this.projectedPositions, event.point, 12);
   }
 
@@ -562,14 +613,13 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   private editAtMapPoint(event: MapMouseEvent): void {
-    if (this.saving() || this.positions().length >= MAX_POSITIONS) return;
+    if (this.editingLocked() || this.positions().length >= MAX_POSITIONS) return;
     if (this.originExtension() === 'armed') {
       const point = event.lngLat.wrap();
       const position: Position = [point.lng, point.lat];
       if (!position.every(Number.isFinite) || Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90) return;
       if (samePositions([position], [this.positions()[0]])) return;
-      this.selectedIndex.set(0);
-      this.mutate(insertPosition(this.positions(), 0, position));
+      this.mutate(insertPosition(this.positions(), 0, position), true, 0);
       return;
     }
     const hit = this.insertionAt(event);
@@ -578,8 +628,8 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lat) > 90) return;
     this.hideInsertion();
     if (hit) {
-      this.selectedIndex.set(hit.index);
-      this.mutate(insertPosition(this.positions(), hit.index, [lng, lat]));
+      const index=insertionAnchorIndex(this.roadShape(),hit.index);
+      this.mutate(insertPosition(this.positions(), index, [lng, lat]), true,index);
     } else this.addWaypoint([lng, lat]);
   }
 
@@ -589,13 +639,13 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     this.projectedPositions = null;
     this.hideInsertion();
     const official = asLineString(this.direction()?.geometry.coordinates ?? []);
-    const draft = asLineString(this.positions());
+    const draft = asLineString(this.canonicalPositions());
     this.setLine('official-line', official, '#59636d', 6, 0.45);
     this.setLine('draft-line', draft, this.route()?.routeColorHex ?? '#006b67', 4, 0.95);
     this.renderMarkers();
     if (fit && this.positions().length) {
       const bounds = new LngLatBounds();
-      this.positions().forEach((position) => bounds.extend(position));
+      this.canonicalPositions().forEach((position) => bounds.extend(position));
       if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 64, maxZoom: 16, duration: 0 });
     }
   }
@@ -639,22 +689,22 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
         if (event.key !== 'Delete' && event.key !== 'Backspace') return;
         event.preventDefault();
         event.stopPropagation();
-        if (!this.saving()) { this.selectedIndex.set(index); this.removeSelected(); }
+        if (!this.editingLocked()) { this.selectedIndex.set(index); this.removeSelected(); }
       });
       const endpointPin = index === 0 || index === this.positions().length - 1;
-      const marker = new maplibregl.Marker({ element: button, draggable: !this.saving(),
+      const marker = new maplibregl.Marker({ element: button, draggable: !this.editingLocked(),
         ...(endpointPin ? { anchor: 'bottom' as const, offset: [0, -7] as [number, number] } : {}) }).setLngLat(position).addTo(this.map!);
       marker.on('dragstart', () => { this.cancelOriginExtension(); this.hideInsertion(); });
       marker.on('drag', () => {
-        if (this.saving()) return;
+        if (this.editingLocked()) return;
         const point = marker.getLngLat().wrap();
-        const draft = asLineString(movePosition(this.positions(), index, [point.lng, point.lat]));
+        const next=movePosition(this.positions(), index, [point.lng, point.lat]);
+        const draft = asLineString(manualShape(this.positions(),this.roadShape(),next)?.geometry??next);
         this.setLine('draft-line', draft, this.route()?.routeColorHex ?? '#006b67', 4, 0.95);
       });
       marker.on('dragend', () => {
         const point = marker.getLngLat().wrap();
-        this.selectedIndex.set(index);
-        this.mutate(movePosition(this.positions(), index, [point.lng, point.lat]));
+        this.mutate(movePosition(this.positions(), index, [point.lng, point.lat]),true,index);
       });
       return marker;
     });

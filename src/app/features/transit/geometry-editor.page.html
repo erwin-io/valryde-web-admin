@@ -5,7 +5,7 @@
 >
   @if (state() === 'ready') {
     <button mat-button type="button" (click)="close()">Close</button>
-    <button mat-flat-button type="button" [disabled]="saving() || (!creating() && (!dirty() || !validation().valid))" (click)="save()">
+    <button mat-flat-button type="button" [disabled]="editingLocked() || (!creating() && (!dirty() || !validation().valid))" (click)="save()">
       {{ saving() ? 'Saving…' : creating() ? 'Create direction' : 'Save route line' }}
     </button>
   }
@@ -26,17 +26,17 @@
               <p>{{ creating() ? 'Click the origin, intermediate waypoints, and then destination.' : 'Gray shows the saved line; the colored path is your draft.' }}</p>
             </div>
             <div class="history-actions">
-              <button mat-icon-button type="button" aria-label="Undo geometry change" [disabled]="saving() || undoStack().length === 0" (click)="undo()"><mat-icon>undo</mat-icon></button>
-              <button mat-icon-button type="button" aria-label="Redo geometry change" [disabled]="saving() || redoStack().length === 0" (click)="redo()"><mat-icon>redo</mat-icon></button>
-              <button mat-button type="button" [disabled]="saving() || positions().length === 0" (click)="clear()">Clear</button>
-              @if (!creating()) { <button mat-button type="button" [disabled]="saving() || !dirty()" (click)="reset()">Reset</button> }
+              <button mat-icon-button type="button" aria-label="Undo geometry change" [disabled]="editingLocked() || undoStack().length === 0" (click)="undo()"><mat-icon>undo</mat-icon></button>
+              <button mat-icon-button type="button" aria-label="Redo geometry change" [disabled]="editingLocked() || redoStack().length === 0" (click)="redo()"><mat-icon>redo</mat-icon></button>
+              <button mat-button type="button" [disabled]="editingLocked() || positions().length === 0" (click)="clear()">Clear</button>
+              @if (!creating()) { <button mat-button type="button" [disabled]="editingLocked() || !dirty()" (click)="reset()">Reset</button> }
             </div>
           </div>
           <app-map-place-search class="location-search" [locked]="saving()" (placeSelected)="focusPlace($event)" />
           <div class="map-tools" role="group" aria-label="Map editing tools">
             <button mat-button type="button" [disabled]="!positions().length" (click)="fit()"><mat-icon>center_focus_strong</mat-icon> Fit route</button>
           </div>
-          <p class="map-note" id="canvas-notice-title">Click the map to add, click the + on a route segment to insert, drag pins to move them, or drag the map to pan. Select A to extend the start. Waypoints connect manually, not automatically road-snapped.</p>
+          <p class="map-note" id="canvas-notice-title">Click the map to add, click the + on a route segment to insert, drag pins to move them, or drag the map to pan. Select A to extend the start. {{ roadSourceDate() ? 'Road correction uses the approved Cebu snapshot (' + roadSourceDate() + '). Outside its coverage, points connect manually.' : 'Waypoints connect manually, not automatically road-snapped.' }}</p>
           <div class="map-canvas">
           <div
             #mapHost
@@ -50,6 +50,8 @@
             <div class="origin-placement-hint" role="status">Click the new origin on the map. Esc cancels.</div>
           }
           </div>
+          @if (routing()) { <p class="map-note" role="status">Matching connected roads…</p> }
+          @if (snapProblem()) { <p class="map-note" role="status">{{ snapProblem() }}</p> }
           @if (saving()) {
             <p class="map-note" role="status">Saving… editing is paused until the save finishes.</p>
           }
@@ -81,7 +83,7 @@
           <p class="field-help">{{ positions().length ? 'Selected waypoint ' + ((selectedIndex() ?? 0) + 1) + ' of ' + positions().length : 'No waypoints yet' }}</p>
           <p class="field-help">A marks the origin; B marks the destination. Select or drag a waypoint directly on the map.</p>
           @if (selectedPosition()) {
-            <button mat-button type="button" class="remove" [disabled]="saving()" (click)="removeSelected()"><mat-icon>delete</mat-icon> Remove selected waypoint</button>
+            <button mat-button type="button" class="remove" [disabled]="editingLocked()" (click)="removeSelected()"><mat-icon>delete</mat-icon> Remove selected waypoint</button>
           }
           <details class="advanced">
             <summary>Advanced coordinates and GeoJSON import</summary>
@@ -95,13 +97,13 @@
               <legend>Waypoint {{ selectedIndex()! + 1 }} {{ selectedIndex() === 0 ? '· Origin' : selectedIndex() === positions().length - 1 ? '· Destination' : '' }}</legend>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Longitude</mat-label>
-                <input matInput #longitude type="number" step="0.000001" [value]="position[0]" [disabled]="saving()" />
+                <input matInput #longitude type="number" step="0.000001" [value]="position[0]" [disabled]="editingLocked()" />
               </mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Latitude</mat-label>
-                <input matInput #latitude type="number" step="0.000001" [value]="position[1]" [disabled]="saving()" />
+                <input matInput #latitude type="number" step="0.000001" [value]="position[1]" [disabled]="editingLocked()" />
               </mat-form-field>
-              <button mat-stroked-button type="button" [disabled]="saving()" (click)="updateSelected(longitude.value, latitude.value)">Apply coordinates</button>
+              <button mat-stroked-button type="button" [disabled]="editingLocked()" (click)="updateSelected(longitude.value, latitude.value)">Apply coordinates</button>
             </fieldset>
           } @else {
             <p class="unavailable">Click the map to add the origin waypoint, then add the remaining route points.</p>
@@ -109,14 +111,14 @@
 
 
             <div class="direction-fields">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add longitude</mat-label><input matInput #newLongitude type="number" step="0.000001" [disabled]="saving()" /></mat-form-field>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add latitude</mat-label><input matInput #newLatitude type="number" step="0.000001" [disabled]="saving()" /></mat-form-field>
-              <button mat-stroked-button type="button" [disabled]="saving() || positions().length >= maxPositions" (click)="appendCoordinate(newLongitude.value, newLatitude.value)">Add coordinate waypoint</button>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add longitude</mat-label><input matInput #newLongitude type="number" step="0.000001" [disabled]="editingLocked()" /></mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add latitude</mat-label><input matInput #newLatitude type="number" step="0.000001" [disabled]="editingLocked()" /></mat-form-field>
+              <button mat-stroked-button type="button" [disabled]="editingLocked() || positions().length >= maxPositions" (click)="appendCoordinate(newLongitude.value, newLatitude.value)">Add coordinate waypoint</button>
               @if (coordinateProblem()) { <p class="field-error" role="alert">{{ coordinateProblem() }}</p> }
             </div>
           <label for="geometry-import">Import GeoJSON LineString</label>
           <input class="file-input" id="geometry-import" type="file" accept=".geojson,.json,application/geo+json,application/json"
-            aria-describedby="geometry-import-help" [disabled]="saving()" (change)="importFile($event)" />
+            aria-describedby="geometry-import-help" [disabled]="editingLocked()" (change)="importFile($event)" />
           <p class="field-help" id="geometry-import-help">One LineString only, at most 1 MiB. FeatureCollections and polygons are rejected.</p>
           @if (importProblem()) { <p class="field-error" role="alert">{{ importProblem() }}</p> }
           </details>
