@@ -10,9 +10,9 @@
   </div>
 
   @if (workspace.actionProblem(); as issue) {
-    <div class="action-error" role="alert"><mat-icon aria-hidden="true">error</mat-icon>
-      <span>{{ issue.message }} @if (issue.requestId) { (Request ID: <code>{{ issue.requestId }}</code>) }</span>
-    </div>
+    <app-feedback-alert heading="Action could not be completed">
+      {{ issue.message }} @if (issue.requestId) { (Request ID: <code>{{ issue.requestId }}</code>) }
+    </app-feedback-alert>
   }
 
   @switch (workspace.state()) {
@@ -61,16 +61,20 @@
             <span>No effective plan has been published.</span>
           }
         </div>
-        @if (plan.lastReconcileError) { <p class="validation" role="alert">Scheduled transition requires attention: {{ plan.lastReconcileError }}</p> }
+        @if (plan.lastReconcileError) { <app-feedback-alert tone="warning" heading="Scheduled transition requires attention">{{ plan.lastReconcileError }}</app-feedback-alert> }
         @if (plan.validation.errors.length && (plan.status === 'DRAFT' || plan.status === 'IN_REVIEW')) {
-          <ul class="validation" aria-label="Review requirements">
-            @for (error of plan.validation.errors; track $index) { <li>{{ error }}</li> }
-          </ul>
+          <app-feedback-alert heading="Review requirements">
+            <ul class="validation" aria-label="Review requirements">
+              @for (error of plan.validation.errors; track $index) { <li>{{ error }}</li> }
+            </ul>
+          </app-feedback-alert>
         }
         @if (plan.validation.warnings?.length) {
-          <ul class="validation" aria-label="Review notes">
-            @for (warning of plan.validation.warnings; track $index) { <li>{{ warning }}</li> }
-          </ul>
+          <app-feedback-alert tone="warning" heading="Review notes">
+            <ul class="validation" aria-label="Review notes">
+              @for (warning of plan.validation.warnings; track $index) { <li>{{ warning }}</li> }
+            </ul>
+          </app-feedback-alert>
         }
         <div class="actions">
           @if (canArchive(plan)) {

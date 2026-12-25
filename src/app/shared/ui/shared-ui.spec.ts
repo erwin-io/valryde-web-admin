@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject, firstValueFrom } from 'rxjs';
 
+import { FeedbackAlert } from './feedback-alert';
 import { FilterPanel } from './filter-panel';
 import { ModalForm } from './modal-form';
 import { MutationProgress, MutationProgressDialog } from './mutation-progress';
@@ -35,6 +36,24 @@ describe('shared UI primitives', () => {
     expect(field.value).toBe('Cebu');
     host.querySelectorAll<HTMLButtonElement>('button')[1]!.click();
     expect(fixture.componentInstance.cleared).toBe(1);
+  });
+
+  it('renders semantic error and warning alert boxes with the appropriate icons', async () => {
+    await TestBed.configureTestingModule({ imports: [FeedbackAlert] }).compileComponents();
+    const fixture=TestBed.createComponent(FeedbackAlert);
+    fixture.componentRef.setInput('heading','Save failed');
+    fixture.detectChanges();
+    const host=fixture.nativeElement as HTMLElement;
+    expect(host.getAttribute('role')).toBe('alert');
+    expect(host.classList.contains('tone-error')).toBe(true);
+    expect(host.querySelector('svg[data-tone="error"]')).not.toBeNull();
+    expect(host.textContent).toContain('Save failed');
+    fixture.componentRef.setInput('tone','warning');
+    fixture.componentRef.setInput('heading','Road correction unavailable');
+    fixture.detectChanges();
+    expect(host.classList.contains('tone-warning')).toBe(true);
+    expect(host.querySelector('svg[data-tone="warning"]')).not.toBeNull();
+    expect(host.textContent).toContain('Road correction unavailable');
   });
 
   it('renders distinct filtered and unfiltered table empty states', async () => {

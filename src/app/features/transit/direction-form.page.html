@@ -34,15 +34,12 @@
       }
 
       @if (saveProblem(); as problem) {
-        <div class="inline-alert" role="alert">
-          <mat-icon aria-hidden="true">error</mat-icon>
-          <span>
-            The direction was not saved. {{ problem.message }}
+        <app-feedback-alert heading="The direction was not saved.">
+            {{ problem.message }}
             @if (problem.requestId) {
               (Request ID: <code>{{ problem.requestId }}</code>)
             }
-          </span>
-        </div>
+        </app-feedback-alert>
       }
 
       @if (dialogRef) {

@@ -51,19 +51,19 @@
           }
           </div>
           @if (routing()) { <p class="map-note" role="status">Matching connected roads…</p> }
-          @if (snapProblem()) { <p class="map-note" role="status">{{ snapProblem() }}</p> }
+          @if (snapProblem()) { <app-feedback-alert class="map-feedback" tone="warning">{{ snapProblem() }}</app-feedback-alert> }
           @if (saving()) {
             <p class="map-note" role="status">Saving… editing is paused until the save finishes.</p>
           }
-          @if (mapProblem()) { <p class="inline-alert" role="alert">{{ mapProblem() }}</p> }
+          @if (mapProblem()) { <app-feedback-alert class="map-feedback" tone="warning">{{ mapProblem() }}</app-feedback-alert> }
         </section>
 
         <aside class="panel controls" aria-labelledby="controls-title">
           @if (saveProblem(); as error) {
-            <div class="inline-alert" role="alert">
-              {{ creating() ? 'Direction not created.' : 'The route line was not saved.' }} {{ error.message }}
+            <app-feedback-alert [heading]="creating() ? 'Direction not created.' : 'The route line was not saved.'">
+              {{ error.message }}
               @if (error.requestId) { (Request ID: <code>{{ error.requestId }}</code>) }
-            </div>
+            </app-feedback-alert>
           }
           @if (creating()) {
             <section aria-labelledby="direction-details-title">
@@ -71,9 +71,17 @@
               <p class="field-help">Route {{ r.routeCode }} · {{ r.publicName }}. Directions are configured in {{ plan()?.name }}. Live service remains unchanged.</p>
               <form class="direction-fields" [formGroup]="form" (ngSubmit)="save()" novalidate>
                 <app-place-label-field label="Origin" controlName="originName" [control]="form.controls.originName" [center]="positions()[0]" />
-                @if (endpointNotices().originName) { <p class="field-help" role="status">{{ endpointNotices().originName }}</p> }
+                @if (endpointNotices().originName) { @if (endpointNotices().originName === 'Finding nearby place…') {
+                  <p class="field-help" role="status">{{ endpointNotices().originName }}</p>
+                } @else {
+                  <app-feedback-alert tone="warning">{{ endpointNotices().originName }}</app-feedback-alert>
+                } }
                 <app-place-label-field label="Destination" controlName="destinationName" [control]="form.controls.destinationName" [center]="positions().at(-1)" />
-                @if (endpointNotices().destinationName) { <p class="field-help" role="status">{{ endpointNotices().destinationName }}</p> }
+                @if (endpointNotices().destinationName) { @if (endpointNotices().destinationName === 'Finding nearby place…') {
+                  <p class="field-help" role="status">{{ endpointNotices().destinationName }}</p>
+                } @else {
+                  <app-feedback-alert tone="warning">{{ endpointNotices().destinationName }}</app-feedback-alert>
+                } }
                 <p class="field-help">Endpoints suggest nearby place names from © OpenStreetMap contributors. You can edit all three names.</p>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction name</mat-label><input matInput formControlName="directionLabel" maxlength="120" required />
                   @if (form.controls.directionLabel.hasError('duplicate')) { <mat-error>Another direction in this plan already uses this name.</mat-error> }
@@ -123,20 +131,19 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add longitude</mat-label><input matInput #newLongitude type="number" step="0.000001" [disabled]="editingLocked()" /></mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Add latitude</mat-label><input matInput #newLatitude type="number" step="0.000001" [disabled]="editingLocked()" /></mat-form-field>
               <button mat-stroked-button type="button" [disabled]="editingLocked() || positions().length >= maxPositions" (click)="appendCoordinate(newLongitude.value, newLatitude.value)">Add coordinate waypoint</button>
-              @if (coordinateProblem()) { <p class="field-error" role="alert">{{ coordinateProblem() }}</p> }
+              @if (coordinateProblem()) { <app-feedback-alert class="field-error">{{ coordinateProblem() }}</app-feedback-alert> }
             </div>
           <label for="geometry-import">Import GeoJSON LineString</label>
           <input class="file-input" id="geometry-import" type="file" accept=".geojson,.json,application/geo+json,application/json"
             aria-describedby="geometry-import-help" [disabled]="editingLocked()" (change)="importFile($event)" />
           <p class="field-help" id="geometry-import-help">One LineString only, at most 1 MiB. FeatureCollections and polygons are rejected.</p>
-          @if (importProblem()) { <p class="field-error" role="alert">{{ importProblem() }}</p> }
+          @if (importProblem()) { <app-feedback-alert class="field-error">{{ importProblem() }}</app-feedback-alert> }
           </details>
 
           @if (!validation().valid) {
-            <div class="validation" role="alert">
-              <strong>Fix the route line before saving:</strong>
+            <app-feedback-alert heading="Fix the route line before saving:">
               <ul>@for (error of validation().errors; track error) { <li>{{ error }}</li> }</ul>
-            </div>
+            </app-feedback-alert>
           }
           <p class="preview-note"><mat-icon aria-hidden="true">info</mat-icon> Undo and redo apply only to this unsaved draft. {{ creating() ? 'Review the route before creating the draft direction.' : 'Corridor width, stops, and geofences are not changed here.' }}</p>
         </aside>

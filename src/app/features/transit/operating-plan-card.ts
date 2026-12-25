@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 
+import { FeedbackAlert } from '../../shared/ui/feedback-alert';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -20,7 +21,7 @@ import { OperatingPlanWorkspace } from './operating-plan.workspace';
 
 @Component({
   selector: 'app-operating-plan-card',
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatSelectModule, PageState, StatusBadge],
+  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatSelectModule, PageState, StatusBadge, FeedbackAlert],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './operating-plan-card.html',
   styleUrl: './operating-plan-card.scss',

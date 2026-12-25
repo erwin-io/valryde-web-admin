@@ -29,6 +29,8 @@ import { finalize, forkJoin } from 'rxjs';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { HasUnsavedChanges } from '../../shared/forms/unsaved-changes.guard';
+import { FeedbackAlert } from '../../shared/ui/feedback-alert';
+import { openSaveError } from '../../shared/ui/save-error-dialog';
 import { ModalForm } from '../../shared/ui/modal-form';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -67,6 +69,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
     ModalForm,
     NgTemplateOutlet,
     PlaceLabelField,
+    FeedbackAlert,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './direction-form.page.html',
@@ -210,7 +213,9 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
         },
         error: (err: unknown) => {
           this.form.enable();
-          this.saveProblem.set(toApiProblem(err));
+          const problem = toApiProblem(err);
+          this.saveProblem.set(problem);
+          openSaveError(this.dialog, this.destroyRef, problem, 'Direction not saved', () => this.saveProblem() === problem);
         },
       });
   }

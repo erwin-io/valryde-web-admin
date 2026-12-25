@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { SaveErrorDialog } from '../../shared/ui/save-error-dialog';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
@@ -63,6 +64,7 @@ describe('GeometryEditorPage', () => {
   });
 
   it('keeps a geometry edit unsaved and displays a duplicate error only after saving', async () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Cannot save this direction');
     page().selectedIndex.set(1);
     changeSelected(.001,0);
@@ -72,6 +74,8 @@ describe('GeometryEditorPage', () => {
     expect(page().dirty()).toBe(true);
     expect(page().saving()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Cannot save this direction');
+    expect(open).toHaveBeenCalledWith(SaveErrorDialog, expect.objectContaining({ role:'alertdialog', data:expect.objectContaining({title:'Route line not saved',requestId:'req-overlap'}) }));
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-feedback-alert.tone-error')).not.toBeNull();
   });
 
   const page = () => fixture.componentInstance as unknown as {

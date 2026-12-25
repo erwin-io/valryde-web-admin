@@ -18,6 +18,8 @@ import { Subscription, filter, finalize, forkJoin, switchMap, timer } from 'rxjs
 import { API_BASE_URL } from '../../core/api/api-config';
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { HasUnsavedChanges } from '../../shared/forms/unsaved-changes.guard';
+import { FeedbackAlert } from '../../shared/ui/feedback-alert';
+import { openSaveError } from '../../shared/ui/save-error-dialog';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PageState } from '../../shared/ui/page-state';
@@ -64,7 +66,7 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
 
 @Component({
   selector: 'app-geometry-editor-page',
-  imports: [ReactiveFormsModule, DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, PageHeader, PageState, MapPlaceSearch, PlaceLabelField],
+  imports: [ReactiveFormsModule, DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, PageHeader, PageState, MapPlaceSearch, PlaceLabelField, FeedbackAlert],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './geometry-editor.page.html',
   styleUrl: './geometry-editor.page.scss',
@@ -411,7 +413,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
         next: (response) => {
           const saved = response.plan.directions.find(item => item.id === direction.id);
           if (!saved || response.plan.id !== plan.id || response.plan.routeId !== route.id) {
-            this.saveProblem.set(toApiProblem(new Error('Saved plan direction did not match the editor. Reload the draft.')));
+            this.reportSaveProblem({status:0,code:'CLIENT_ERROR',message:'Saved plan direction did not match the editor. Reload the draft.'});
             return;
           }
           this.plan.set(response.plan);
@@ -427,7 +429,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
           }
           this.renderMap(true);
         },
-        error: (error: unknown) => this.saveProblem.set(toApiProblem(error)),
+        error: (error: unknown) => this.reportSaveProblem(toApiProblem(error)),
       });
   }
 
@@ -458,11 +460,17 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       },
       error: (error: unknown) => {
         this.form.enable();
-        const problem = toApiProblem(error);
-        this.saveProblem.set(problem);
-
+        this.reportSaveProblem(toApiProblem(error));
       },
     });
+  }
+
+  private reportSaveProblem(problem: ApiProblem): void {
+    this.saveProblem.set(problem);
+    const epoch = this.draftEpoch;
+    openSaveError(this.dialog, this.destroyRef, problem,
+      this.creating() ? 'Direction not created' : 'Route line not saved',
+      () => epoch === this.draftEpoch && this.saveProblem() === problem);
   }
 
   protected close(): void {

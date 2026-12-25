@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { apiError, direction, transitRoute } from '../../../testing/fixtures';
 import { GEOMETRY_MAP_ENABLED, GeometryEditorPage as DirectionCreatePage } from './geometry-editor.page';
@@ -23,7 +24,7 @@ describe('Create plan-local draft direction', () => {
     http = TestBed.inject(HttpTestingController); fixture = TestBed.createComponent(DirectionCreatePage);
     fixture.componentRef.setInput('routeId', transitRoute().id); fixture.componentRef.setInput('planId',PLAN_ID); await fixture.whenStable();
   });
-  afterEach(() => http.verify());
+  afterEach(() => { TestBed.inject(MatDialog).closeAll(); http.verify(); });
   async function ready() { http.expectOne(LIST).flush({ routes: [transitRoute()] }); http.expectOne(`${PLAN_URL}/${PLAN_ID}`).flush(planResponse()); await fixture.whenStable(); }
   function values(extra = {}) {
     page().form.patchValue({ directionLabel: ' Southbound ', originName: ' Colon ', destinationName: ' Bulacao ',
@@ -143,6 +144,13 @@ describe('Create plan-local draft direction', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
     expect(page().form.controls.originName.value).toBe(' Colon ');
+    const modal = document.querySelector('app-save-error-dialog')!;
+    expect(modal.closest('[role="alertdialog"]')).not.toBeNull();
+    expect(modal.querySelector('svg[data-tone="error"]')).not.toBeNull();
+    expect(modal.textContent).toContain('To Urgello');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-feedback-alert.tone-error')).not.toBeNull();
+    modal.querySelector<HTMLButtonElement>('button')!.click();
+    await vi.waitFor(() => expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0));
     page().save();
     http.expectOne(POST).flush(planResponse({revision:2}));
     await fixture.whenStable();
