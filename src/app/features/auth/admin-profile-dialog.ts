@@ -11,6 +11,7 @@ import { firstValueFrom, from } from 'rxjs';
 
 import { toApiProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
+import { existingPasswordValidator, newPasswordValidator } from '../../core/auth/password.validators';
 import { ModalForm } from '../../shared/ui/modal-form';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 
@@ -40,8 +41,8 @@ export class AdminProfileDialog {
   protected readonly saved = signal(false);
   protected readonly name = this.fb.control('', [Validators.required, Validators.maxLength(120)]);
   protected readonly passwords = this.fb.group({
-    current: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
-    next: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
+    current: ['', existingPasswordValidator],
+    next: ['', newPasswordValidator],
     confirm: ['', Validators.required],
   });
 
@@ -145,10 +146,11 @@ export class AdminProfileDialog {
     }
   }
 
-  protected passwordError(control: FormControl<string>, label: string, minimum: number): string {
+  protected passwordError(control: FormControl<string>, label: string): string {
     if (control.hasError('incorrect')) return 'The current password is incorrect.';
     if (control.hasError('required')) return `Enter your ${label}.`;
-    if (control.hasError('minlength') || control.hasError('maxlength')) return `Use ${minimum}–128 characters.`;
+    if (control.hasError('minlength')) return 'Use 8–128 characters.';
+    if (control.hasError('maxlength')) return 'Use at most 128 characters.';
     return '';
   }
 }

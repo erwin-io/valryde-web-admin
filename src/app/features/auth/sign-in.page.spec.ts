@@ -47,10 +47,22 @@ describe('SignInPage', () => {
     expect(el().textContent).toContain('Enter your password.');
   });
 
-  it('passes nonempty credentials to the API without format or length checks', async () => {
+  it('passes shorter existing credentials to the API without format or new-password minimum', async () => {
     setup();
     await fill('  demo-admin  ', '7');
     expect(login).toHaveBeenCalledWith('demo-admin', '7');
+  });
+
+  it('accepts existing credentials with 128 Unicode code points', async () => {
+    setup(); const password = '😀'.repeat(128);
+    await fill('admin@example.test', password);
+    expect(login).toHaveBeenCalledWith('admin@example.test', password);
+  });
+
+  it('blocks existing credentials exceeding API maximum of 128 Unicode code points', async () => {
+    setup(); await fill('admin@example.test', '😀'.repeat(129));
+    expect(login).not.toHaveBeenCalled();
+    expect(el().textContent).toContain('Use at most 128 characters.');
   });
 
   it('signs in and honours an internal return URL', async () => {

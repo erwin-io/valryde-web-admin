@@ -17,13 +17,13 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Current password</mat-label>
         <input matInput type="password" formControlName="current" autocomplete="current-password" required />
-        <mat-error>{{ passwordError(passwords.controls.current, 'current password', 8) }}</mat-error>
+        <mat-error>{{ passwordError(passwords.controls.current, 'current password') }}</mat-error>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>New password</mat-label>
         <input matInput type="password" formControlName="next" autocomplete="new-password" required />
         <mat-hint>8–128 characters</mat-hint>
-        <mat-error>{{ passwordError(passwords.controls.next, 'new password', 8) }}</mat-error>
+        <mat-error>{{ passwordError(passwords.controls.next, 'new password') }}</mat-error>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Confirm new password</mat-label>

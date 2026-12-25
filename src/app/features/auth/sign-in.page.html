@@ -55,6 +55,8 @@
         </button>
         @if (form.controls.password.hasError('required')) {
           <mat-error>Enter your password.</mat-error>
+        } @else if (form.controls.password.hasError('maxlength')) {
+          <mat-error>Use at most 128 characters.</mat-error>
         }
       </mat-form-field>
 

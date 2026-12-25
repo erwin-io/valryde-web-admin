@@ -112,11 +112,11 @@ describe('AdminProfileDialog', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('rejects seven characters and accepts an eight-character new password', async () => {
+  it('rejects seven characters and accepts an eight-character new password with a short current credential', async () => {
     changePassword.mockResolvedValue(undefined);
     button('Change password').click();
     fixture.detectChanges();
-    fill('input[formControlName="current"]', 'current-password');
+    fill('input[formControlName="current"]', '7');
     fill('input[formControlName="next"]', '1234567');
     fill('input[formControlName="confirm"]', '1234567');
     await submit();
@@ -125,7 +125,36 @@ describe('AdminProfileDialog', () => {
     fill('input[formControlName="next"]', '12345678');
     fill('input[formControlName="confirm"]', '12345678');
     await submit();
-    expect(changePassword).toHaveBeenCalledWith('current-password', '12345678');
+    expect(changePassword).toHaveBeenCalledWith('7', '12345678');
+  });
+
+  it.each([7, 129])('rejects %i Unicode code points in a matched new password', async count => {
+    button('Change password').click(); fixture.detectChanges();
+    const password = '😀'.repeat(count);
+    fill('input[formControlName="current"]', '7');
+    fill('input[formControlName="next"]', password);
+    fill('input[formControlName="confirm"]', password);
+    await submit(); expect(changePassword).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain(count === 7 ? 'Use 8–128 characters.' : 'Use at most 128 characters.');
+  });
+
+  it.each([8, 128])('accepts %i Unicode code points and forwards them exactly', async count => {
+    changePassword.mockResolvedValue(undefined);
+    button('Change password').click(); fixture.detectChanges();
+    const password = '😀'.repeat(count), proof = '😀'.repeat(128);
+    fill('input[formControlName="current"]', proof);
+    fill('input[formControlName="next"]', password);
+    fill('input[formControlName="confirm"]', password);
+    await submit(); expect(changePassword).toHaveBeenCalledWith(proof, password);
+  });
+
+  it('rejects current proof over 128 Unicode code points', async () => {
+    button('Change password').click(); fixture.detectChanges();
+    fill('input[formControlName="current"]', '😀'.repeat(129));
+    fill('input[formControlName="next"]', '12345678');
+    fill('input[formControlName="confirm"]', '12345678');
+    await submit(); expect(changePassword).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Use at most 128 characters.');
   });
 
   it('closes and returns to sign-in after successful password change', async () => {

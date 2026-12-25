@@ -50,19 +50,39 @@ describe('CreateAdministratorDialog', () => {
     await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.nativeElement.querySelector('form').getAttribute('aria-busy')).toBe('false'); });
     fixture.detectChanges();
   };
-  it('rejects seven characters and mismatch without mutation or confirmation', async () => {
-    valid(); fill('password','1234567'); fill('confirm','different'); await submit();
+  it('rejects seven characters even with matching confirmation', async () => {
+    valid(); fill('password','1234567'); fill('confirm','1234567'); await submit();
     expect(create).not.toHaveBeenCalled(); expect(confirm).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('8–128 characters');
+  });
+  it('rejects mismatched confirmation without mutation', async () => {
+    valid(); fill('confirm','different'); await submit();
+    expect(create).not.toHaveBeenCalled(); expect(confirm).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Passwords do not match.');
   });
   it('confirms privileged verified creation and sends trimmed name, normalized email, password and proof only', async () => {
-    valid(); await submit();
+    valid(); fill('currentPassword','7'); await submit();
     expect(confirm).toHaveBeenCalledOnce();
-    expect(create).toHaveBeenCalledWith({displayName:'New Admin',email:'new@example.test',password:'12345678',currentPassword:'87654321'});
+    expect(create).toHaveBeenCalledWith({displayName:'New Admin',email:'new@example.test',password:'12345678',currentPassword:'7'});
     expect(progress).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();
     expect((fixture.nativeElement.querySelector('input[formControlName="password"]') as HTMLInputElement).value).toBe('');
+  });
+  it.each([7, 129])('blocks %i Unicode code points in a matching new password', async count => {
+    valid(); const password = '😀'.repeat(count);
+    fill('password', password); fill('confirm', password); await submit();
+    expect(confirm).not.toHaveBeenCalled(); expect(create).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain(count === 7 ? 'Use 8–128 characters.' : 'Use at most 128 characters.');
+  });
+  it.each([8, 128])('accepts %i Unicode code points and preserves the original password', async count => {
+    valid(); const password = '😀'.repeat(count); const proof = '😀'.repeat(128);
+    fill('password', password); fill('confirm', password); fill('currentPassword', proof); await submit();
+    expect(create).toHaveBeenCalledWith({ displayName: 'New Admin', email: 'new@example.test', password, currentPassword: proof });
+  });
+  it('rejects current proof over 128 Unicode code points without creation', async () => {
+    valid(); fill('currentPassword', '😀'.repeat(129)); await submit();
+    expect(create).not.toHaveBeenCalled(); expect(confirm).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Use at most 128 characters.');
   });
   it('cancel confirmation sends no request', async () => {
     valid(); confirm.mockReturnValue({afterClosed:()=>of(false)}); await submit();

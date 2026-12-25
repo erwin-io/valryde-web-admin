@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { toApiProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
+import { existingPasswordValidator, newPasswordValidator } from '../../core/auth/password.validators';
 import { PublicUser } from '../../core/auth/auth.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { ModalForm } from '../../shared/ui/modal-form';
@@ -33,9 +34,9 @@ export class CreateAdministratorDialog {
   protected readonly form = this.fb.group({
     displayName: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254), Validators.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)]],
-    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
+    password: ['', newPasswordValidator],
     confirm: ['', Validators.required],
-    currentPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
+    currentPassword: ['', existingPasswordValidator],
   });
 
   protected close(): void {
@@ -107,6 +108,8 @@ export class CreateAdministratorDialog {
   protected passwordError(control: FormControl<string>): string {
     if (control.hasError('incorrect')) return 'Your current password is incorrect.';
     if (control.hasError('required')) return 'Enter a password.';
-    return 'Use 8–128 characters.';
+    if (control.hasError('minlength')) return 'Use 8–128 characters.';
+    if (control.hasError('maxlength')) return 'Use at most 128 characters.';
+    return '';
   }
 }

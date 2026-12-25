@@ -11,6 +11,7 @@ import { firstValueFrom, from } from 'rxjs';
 
 import { toApiProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
+import { existingPasswordValidator } from '../../core/auth/password.validators';
 import { safeReturnUrl } from '../../core/auth/return-url';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 
@@ -37,7 +38,7 @@ export class SignInPage {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', Validators.required],
-    password: ['', Validators.required],
+    password: ['', existingPasswordValidator],
   });
   protected readonly submitting = signal(false);
   protected readonly showPassword = signal(false);
