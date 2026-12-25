@@ -1,4 +1,5 @@
 import { DecimalPipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionToken, OnDestroy, ViewChild, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -12,8 +13,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import * as maplibregl from 'maplibre-gl';
 import { GeoJSONSource, LngLatBounds, Map, MapMouseEvent, Marker, StyleSpecification } from 'maplibre-gl';
-import { Subscription, filter, finalize, forkJoin, switchMap } from 'rxjs';
+import { Subscription, filter, finalize, forkJoin, switchMap, timer } from 'rxjs';
 
+import { API_BASE_URL } from '../../core/api/api-config';
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { HasUnsavedChanges } from '../../shared/forms/unsaved-changes.guard';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
@@ -43,6 +45,10 @@ import { PlaceLabelField } from './place-label-field';
 import { RoadNetworkService, RoadNetworkSession } from './road-network.service';
 import { cloneShape, insertionAnchorIndex, manualShape, savedRoadDraft, roadEditSpan, mergeRoadEdit, type RoadShape, type RouteDraft } from './road-route-draft';
 
+type Endpoint = 'originName' | 'destinationName';
+interface EndpointLookup { point: string | null; generated: string; request?: Subscription }
+function emptyEndpoint(): EndpointLookup { return { point: null, generated: '' }; }
+
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 
 const EMPTY_MAP_STYLE: StyleSpecification = {
@@ -66,6 +72,14 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
 })
 export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   private readonly service = inject(TransitService);
+  private readonly http = inject(HttpClient);
+  private readonly api = inject(API_BASE_URL);
+  private readonly endpointLookups: Record<Endpoint, EndpointLookup> = {
+    originName: emptyEndpoint(), destinationName: emptyEndpoint(),
+  };
+  private readonly endpointCache = new globalThis.Map<string, string>();
+  private generatedDirection = '';
+  protected readonly endpointNotices = signal<Record<Endpoint, string>>({ originName: '', destinationName: '' });
   private readonly planService = inject(OperatingPlanService);
   private readonly dialog = inject(MatDialog);
   private readonly progress = inject(MutationProgress);
@@ -150,11 +164,19 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   }
 
   constructor() {
+    this.form.controls.destinationName.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => {
+      if (!this.creating() || this.saving() || this.state() !== 'ready') return;
+      const control = this.form.controls.directionLabel;
+      if (control.value.trim() && control.value !== this.generatedDirection) return;
+      this.generatedDirection = value.trim() ? `To ${value.trim()}`.slice(0, 120) : '';
+      control.setValue(this.generatedDirection);
+    });
     effect(() => {
       const routeId = this.routeId(), directionId = this.directionId(), planId = this.planId();
       untracked(() => {
         this.created = false;
         this.draftEpoch++; this.routing.set(false); this.roadShape.set(null); this.snapProblem.set(null);
+        this.resetEndpointLookups();
         this.form.reset({ directionLabel: '', originName: '', destinationName: '', corridorM: 100 });
         this.positions.set([]); this.selectedIndex.set(null);
         this.undoStack.set([]); this.redoStack.set([]);
@@ -177,6 +199,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   ngOnDestroy(): void {
     this.destroyed = true; this.draftEpoch++; this.roadSession?.close();
+    this.resetEndpointLookups();
     this.disposeMap();
   }
 
@@ -453,10 +476,74 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     this.markers.forEach((marker) => marker.setDraggable(!saving));
   }
 
+  private resetEndpointLookups(): void {
+    for (const field of ['originName', 'destinationName'] as const) {
+      this.endpointLookups[field].request?.unsubscribe();
+      this.endpointLookups[field] = emptyEndpoint();
+    }
+    this.endpointCache.clear();
+    this.generatedDirection = '';
+    this.endpointNotices.set({ originName: '', destinationName: '' });
+  }
+
+  private syncEndpointLabels(): void {
+    // Existing direction geometry edits keep their saved labels; the creation
+    // form alone owns direction metadata. Use the committed (possibly snapped) anchors.
+    if (!this.creating() || this.state() !== 'ready') return;
+    const anchors = this.positions();
+    this.lookupEndpoint('originName', anchors[0]);
+    this.lookupEndpoint('destinationName', anchors.length > 1 ? anchors.at(-1) : undefined);
+  }
+
+  private lookupEndpoint(field: Endpoint, position?: Position): void {
+    const state = this.endpointLookups[field];
+    const key = position ? position.map(value => value.toFixed(6)).join(',') : null;
+    if (key === state.point) return;
+    state.request?.unsubscribe();
+    state.point = key;
+    this.endpointNotices.update(notices => ({ ...notices, [field]: '' }));
+    const control = this.form.controls[field];
+    // Non-empty custom values (typing, autocomplete or the picker) are never overwritten.
+    if (control.value.trim() && control.value !== state.generated) return;
+    state.generated = '';
+    control.setValue('');
+    if (!position || !key) return;
+    const [lng, lat] = position;
+    const write = (name: string) => {
+      if (this.destroyed || this.saving() || state.point !== key || control.value.trim()) return;
+      state.generated = name.trim().slice(0, 160);
+      control.setValue(state.generated);
+    };
+    const cached = this.endpointCache.get(key);
+    if (cached) { write(cached); return; }
+    const notice = (value: string) => this.endpointNotices.update(notices => ({ ...notices, [field]: value }));
+    if (lat < 4 || lat > 21.5 || lng < 116 || lng > 127) {
+      notice('Enter the endpoint name manually.');
+      return;
+    }
+    notice('Finding nearby place…');
+    // A route is commonly drawn by appending many points. Only resolve
+    // endpoints after a quiet interval; rapid drops cancel the pending lookup.
+    state.request = timer(900).pipe(switchMap(() => this.http.get<{ place: MapPlace | null }>(
+      `${this.api}/places/reverse`, { params: { lat: lat.toFixed(6), lng: lng.toFixed(6) } },
+    )), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ place }) => {
+        const name = typeof place?.name === 'string' ? place.name.trim() : '';
+        if (name) {
+          if (this.endpointCache.size >= 32) this.endpointCache.delete(this.endpointCache.keys().next().value!);
+          this.endpointCache.set(key, name);
+          write(name);
+        }
+        notice(name ? '' : 'No nearby place found. Enter the name manually.');
+      },
+      error: () => notice('Place lookup unavailable. Enter the name manually.'),
+    });
+  }
+
   private snapshot(): RouteDraft { return {anchors:clonePositions(this.positions()),shape:cloneShape(this.roadShape())}; }
   private restore(draft:RouteDraft):void {
     this.positions.set(clonePositions(draft.anchors));this.roadShape.set(cloneShape(draft.shape));
-    this.snapProblem.set(null);this.clampSelection();this.renderMap();
+    this.snapProblem.set(null);this.clampSelection();this.syncEndpointLabels();this.renderMap();
   }
   private installSaved(geometry:Position[]):void {
     const draft=this.roadSession?savedRoadDraft(geometry):{anchors:clonePositions(geometry),shape:null};
@@ -469,7 +556,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     this.undoStack.update(stack=>[...stack.slice(-99),this.snapshot()]);
     this.redoStack.set([]);
     this.positions.set(clonePositions(next));this.roadShape.set(cloneShape(shape));
-    this.selectedIndex.set(selection);this.clampSelection();this.renderMap();
+    this.selectedIndex.set(selection);this.clampSelection();this.syncEndpointLabels();this.renderMap();
   }
 
   /** Drop/drag release routes in the worker; manual coordinates/import preserve explicit geometry. */

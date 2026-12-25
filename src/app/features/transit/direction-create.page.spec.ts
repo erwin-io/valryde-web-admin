@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { apiError, direction, transitRoute } from '../../../testing/fixtures';
 import { GEOMETRY_MAP_ENABLED, GeometryEditorPage as DirectionCreatePage } from './geometry-editor.page';
 import { PLAN_ID, PLAN_URL, planDirection, planResponse } from './operating-plan.fixtures';
+import { FormControl } from '@angular/forms';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 
 const LIST = '/api/admin/transit-routes';
@@ -14,7 +15,8 @@ describe('Create plan-local draft direction', () => {
   let http: HttpTestingController;
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const page = () => fixture.componentInstance as unknown as {
-    save(): void; addWaypoint(point: [number,number]): void; clear(): void; undo(): void; importFile(event: Event): Promise<void>; form: { patchValue(v: object): void; markAsDirty(): void };
+    save(): void; addWaypoint(point: [number,number]): void; clear(): void; undo(): void; importFile(event: Event): Promise<void>; form: { patchValue(v: object): void; markAsDirty(): void; controls: Record<'originName' | 'destinationName' | 'directionLabel', FormControl<string>> };
+    selectedIndex: { set(value: number): void }; updateSelected(lng: string, lat: string): void;
   };
   beforeEach(async () => {
     TestBed.configureTestingModule({ imports: [DirectionCreatePage], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: GEOMETRY_MAP_ENABLED, useValue: false }, { provide: MutationProgress, useValue: { run: (action: () => unknown) => action() } }] });
@@ -30,6 +32,65 @@ describe('Create plan-local draft direction', () => {
     page().clear();
     for (const point of direction().geometry.coordinates) page().addWaypoint(point);
   }
+  const reverse = (lng: string, lat: string) => http.expectOne(req => req.url === '/api/places/reverse' &&
+    req.params.get('lng') === lng && req.params.get('lat') === lat);
+  const lookupResult = (name: string) => ({place: {name, label: name, id: 'osm:N:1', lat: 10.3, lng: 123.9}});
+  const waitForLookup = () => new Promise(resolve => setTimeout(resolve, 950));
+
+  it('populates A, then B and a destination-based name; only changed endpoints are looked up', async () => {
+    await ready();
+    page().addWaypoint([123.9, 10.3]);
+    await waitForLookup();
+    reverse('123.900000', '10.300000').flush(lookupResult('Parkmall'));
+    expect(page().form.controls.originName.value).toBe('Parkmall');
+    expect(page().form.controls.destinationName.value).toBe('');
+    page().addWaypoint([123.91,10.31]);
+    page().addWaypoint([123.92,10.32]);
+    await waitForLookup();
+    http.expectNone(req => req.url === '/api/places/reverse' && req.params.get('lng') === '123.910000');
+    reverse('123.920000','10.320000').flush(lookupResult('Urgello'));
+    expect(page().form.controls.destinationName.value).toBe('Urgello');
+    expect(page().form.controls.directionLabel.value).toBe('To Urgello');
+    page().selectedIndex.set(1);
+    page().updateSelected('123.915','10.315');
+    await waitForLookup();
+    http.expectNone(req => req.url === '/api/places/reverse');
+    expect(page().form.controls.destinationName.value).toBe('Urgello');
+    page().selectedIndex.set(2);
+    page().updateSelected('123.93','10.33');
+    await waitForLookup();
+    reverse('123.930000','10.330000').flush(lookupResult('Colon'));
+    expect(page().form.controls.directionLabel.value).toBe('To Colon');
+    page().undo();
+    expect(page().form.controls.destinationName.value).toBe('Urgello');
+    expect(page().form.controls.directionLabel.value).toBe('To Urgello');
+  }, 10000);
+
+  it('preserves manually entered names, cancels superseded requests and handles missing providers', async () => {
+    await ready();
+    page().addWaypoint([123.9,10.3]);
+    page().addWaypoint([123.91,10.31]);
+    await waitForLookup();
+    const old = reverse('123.910000', '10.310000');
+    page().form.controls.originName.setValue('Custom terminal');
+    reverse('123.900000','10.300000').flush(lookupResult('Parkmall'));
+    expect(page().form.controls.originName.value).toBe('Custom terminal');
+    page().addWaypoint([123.92, 10.32]);
+    expect(old.cancelled).toBe(true);
+    await waitForLookup();
+    reverse('123.920000','10.320000').flush({}, { status:503, statusText:'Unavailable' });
+    expect(page().form.controls.destinationName.value).toBe('');
+    page().form.controls.destinationName.setValue('My destination');
+    expect(page().form.controls.directionLabel.value).toBe('To My destination');
+    page().form.controls.directionLabel.setValue('Custom direction');
+    page().form.controls.destinationName.setValue('New destination');
+    expect(page().form.controls.directionLabel.value).toBe('Custom direction');
+    page().addWaypoint([123.93, 10.33]);
+    await waitForLookup();
+    http.expectNone(req => req.url === '/api/places/reverse');
+    expect(page().form.controls.destinationName.value).toBe('New destination');
+  }, 10000);
+
   it('creates from ordered map waypoints with only approved fields and opens the canonical route', async () => {
     await ready(); values(); const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page().save(); page().save();
