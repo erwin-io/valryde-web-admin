@@ -5,12 +5,8 @@ import { Observable, map } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api-config';
 import {
   AdminTransitRoute,
-  AssignmentImpactResponse,
   CreateRouteInput,
-  CreateDirectionInput,
-  RouteDirection,
   TransitRoute,
-  UpdateDirectionInput,
   UpdateRouteInput,
 } from './transit.models';
 
@@ -38,25 +34,4 @@ export class TransitService {
       .pipe(map((b) => b.route));
   }
 
-  updateDirection(directionId: string, input: UpdateDirectionInput): Observable<RouteDirection> {
-    return this.http
-      .patch<{ direction: RouteDirection }>(
-        `${this.api}/admin/route-directions/${encodeURIComponent(directionId)}`,
-        input,
-      )
-      .pipe(map((b) => b.direction));
-  }
-
-  assignmentImpact(directionId: string): Observable<AssignmentImpactResponse> {
-    return this.http.get<AssignmentImpactResponse>(
-      `${this.api}/admin/route-directions/${encodeURIComponent(directionId)}/assignment-impact`,
-      { params: { page: 1, pageSize: 20 } },
-    );
-  }
-
-  createDirection(routeId: string, input: CreateDirectionInput): Observable<RouteDirection> {
-    return this.http.post<{ direction: RouteDirection }>(
-      `${this.api}/admin/transit-routes/${encodeURIComponent(routeId)}/directions`, input,
-    ).pipe(map(body => body.direction));
-  }
 }

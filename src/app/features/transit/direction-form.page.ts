@@ -25,11 +25,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
-import { filter, finalize, of, switchMap } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { HasUnsavedChanges } from '../../shared/forms/unsaved-changes.guard';
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { ModalForm } from '../../shared/ui/modal-form';
 import { MutationProgress } from '../../shared/ui/mutation-progress';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -39,20 +38,19 @@ import {
   RECORD_STATUS,
   RECORD_STATUSES,
   RecordStatus,
-  RouteDirection,
-  UpdateDirectionInput,
+
 } from './transit.models';
 import { TransitService } from './transit.service';
 import { PlaceLabelField } from './place-label-field';
-import { statusChangeConfirmation } from './transit-confirmations';
+import { OperatingPlan, PlanDirection, PlanDirectionPatch } from './operating-plan.models';
+import { OperatingPlanService } from './operating-plan.service';
 import { cancelTransitDialog, TransitDialogData } from './transit-dialog';
 
 const NOT_BLANK = /\S/;
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 
 /**
- * Direction metadata and corridor. Fresh G11 impact is required before corridor changes.
- * D3 is fixed upstream; local duplicate validation supplements server conflict handling.
+ * Draft-only direction metadata and corridor. Live geometry is never mutated here.
  */
 @Component({
   selector: 'app-direction-form-page',
@@ -76,6 +74,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 })
 export class DirectionFormPage implements OnInit, HasUnsavedChanges {
   private readonly service = inject(TransitService);
+  private readonly planService = inject(OperatingPlanService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -84,6 +83,8 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
   private readonly dialogData = inject<TransitDialogData>(MAT_DIALOG_DATA, { optional: true });
   private readonly progress = inject(MutationProgress);
 
+  readonly routeId = input(this.dialogData?.routeId ?? '');
+  readonly planId = input(this.dialogData?.planId ?? '');
   readonly directionId = input(this.dialogData?.directionId ?? '');
 
   protected readonly statuses = RECORD_STATUSES;
@@ -93,7 +94,8 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
   protected readonly saveProblem = signal<ApiProblem | null>(null);
   protected readonly saving = signal(false);
   protected readonly route = signal<AdminTransitRoute | null>(null);
-  protected readonly direction = signal<RouteDirection | null>(null);
+  protected readonly direction = signal<PlanDirection | null>(null);
+  protected readonly plan = signal<OperatingPlan | null>(null);
   private saved = false;
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -110,6 +112,7 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
       { label: 'Transit Network' },
       { label: 'Routes & directions', link: '/transit/routes' },
       { label: route?.routeCode ?? 'Route', link: route ? `/transit/routes/${route.id}` : undefined },
+      { label: this.plan()?.name ?? 'Operating plan' },
       { label: `Edit ${this.direction()?.directionLabel ?? 'direction'}` },
     ];
   });
@@ -129,39 +132,42 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
   protected load(): void {
     this.state.set('loading');
     this.problem.set(null);
-    this.service
-      .listRoutes()
+    const routeId = this.routeId(), planId = this.planId();
+    if (!routeId || !planId) { this.state.set('not-found'); return; }
+    forkJoin({ routes: this.service.listRoutes(), response: this.planService.get(routeId, planId) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (routes) => {
-          const route = routes.find((r) => r.directions.some((d) => d.id === this.directionId())) ?? null;
-          const direction = route?.directions.find((d) => d.id === this.directionId()) ?? null;
-          this.route.set(route);
-          this.direction.set(direction);
-          if (direction) {
-            this.form.reset({
-              directionLabel: direction.directionLabel,
-              originName: direction.originName,
-              destinationName: direction.destinationName,
-              status: direction.status,
-              corridorM: direction.corridorM,
-            });
+        next: ({ routes, response }) => {
+          const route = routes.find(r => r.id === routeId) ?? null;
+          const plan = response.plan;
+          const direction = plan.directions.find(d => d.id === this.directionId()) ?? null;
+          if (!route || !direction || plan.routeId !== routeId || plan.id !== planId) {
+            this.state.set('not-found'); return;
           }
-          this.state.set(direction ? 'ready' : 'not-found');
+          this.route.set(route); this.plan.set(plan);
+          if (plan.status !== 'DRAFT' || plan.id === response.livePlanId) {
+            this.state.set('denied'); return;
+          }
+          this.direction.set(direction);
+          this.form.reset({
+            directionLabel: direction.directionLabel, originName: direction.originName,
+            destinationName: direction.destinationName, status: direction.status, corridorM: direction.corridorM,
+          });
+          this.state.set('ready');
         },
         error: (err: unknown) => {
           const problem = toApiProblem(err);
           this.problem.set(problem);
-          this.state.set(problem.status === 403 ? 'denied' : 'error');
+          this.state.set(problem.status === 403 ? 'denied' : problem.status === 404 ? 'not-found' : 'error');
         },
       });
   }
 
-  protected changes(): UpdateDirectionInput {
+  protected changes(): PlanDirectionPatch {
     const d = this.direction();
     if (!d) return {};
     const v = this.form.getRawValue();
-    const patch: UpdateDirectionInput = {};
+    const patch: PlanDirectionPatch = {};
     if (v.directionLabel.trim() !== d.directionLabel) patch.directionLabel = v.directionLabel.trim();
     if (v.originName.trim() !== d.originName) patch.originName = v.originName.trim();
     if (v.destinationName.trim() !== d.destinationName) patch.destinationName = v.destinationName.trim();
@@ -180,62 +186,31 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
     const d = this.direction();
     const route = this.route();
     const patch = this.changes();
-    if (!d || !route || Object.keys(patch).length === 0) return;
+    const plan = this.plan();
+    if (!d || !route || !plan || plan.status !== 'DRAFT' || this.state() !== 'ready' || Object.keys(patch).length === 0) return;
 
-    const confirmation: ConfirmDialogData | null = patch.status
-      ? statusChangeConfirmation('direction', d.directionLabel, d.status, patch.status)
-      : null;
     this.saving.set(true);
     this.form.disable();
-    const leavingActive = d.status === 'ACTIVE' && patch.status !== undefined && patch.status !== 'ACTIVE';
-    const confirmed$ = patch.corridorM !== undefined || leavingActive
-      ? this.service.assignmentImpact(d.id).pipe(
-          switchMap(({ impact }) => this.dialog
-            .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data: {
-              title: patch.corridorM === undefined && confirmation ? confirmation.title : 'Change route corridor?',
-              message: [
-                patch.corridorM === undefined ? '' : `Change ${d.corridorM} m to ${patch.corridorM} m.`,
-                confirmation?.message,
-                `Server preview: ${impact.affectedJeepneyCount} affected jeepneys; ${impact.activeDirectAssignmentCount} active direct assignments; ${impact.activeGroupAssignmentCount} active group assignments.`,
-                'The preview is a current snapshot; assignments can change before saving.',
-              ].filter(Boolean).join(' '),
-              confirmLabel: patch.corridorM === undefined && confirmation ? confirmation.confirmLabel : 'Save changes',
-              destructive: confirmation?.destructive ?? false,
-            } }).afterClosed()),
-        )
-      : confirmation
-        ? this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data: confirmation }).afterClosed()
-        : of(true);
-
-    confirmed$
+    this.progress.run(() => this.planService.updateDirection(route.id, plan.id, d.id, plan.revision, patch))
       .pipe(
-        filter((ok) => ok === true),
-        switchMap(() => {
-          return this.progress.run(() => this.service.updateDirection(d.id, patch));
-        }),
-        finalize(() => {
-          this.saving.set(false);
-          if (this.form.disabled) this.form.enable();
-        }),
+        finalize(() => { this.saving.set(false); if (this.form.disabled) this.form.enable(); }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (saved) => {
-          this.saving.set(false);
+        next: response => {
+          const saved = response.plan.directions.find(item => item.id === d.id);
+          if (!saved || response.plan.id !== plan.id || response.plan.routeId !== route.id) {
+            this.saveProblem.set(toApiProblem(new Error('Saved plan direction did not match the selected draft.')));
+            return;
+          }
           this.saved = true;
-          this.snackBar.open(`Direction ${saved.directionLabel} updated.`, 'Dismiss', { duration: 5000 });
+          this.snackBar.open(`Draft direction ${saved.directionLabel} updated.`, 'Dismiss', { duration: 5000 });
           if (this.dialogRef) this.dialogRef.close(true);
-          else void this.router.navigate(['/transit/routes', route.id]);
+          else void this.router.navigate(['/transit/routes', route.id], { queryParams: { planId: plan.id } });
         },
         error: (err: unknown) => {
-          this.saving.set(false);
           this.form.enable();
-          const problem = toApiProblem(err);
-          this.saveProblem.set(problem);
-          if (problem.status === 409 && problem.code === 'CONFLICT' && patch.directionLabel) {
-            this.form.controls.directionLabel.setErrors({ duplicate: true });
-            this.form.controls.directionLabel.markAsTouched();
-          }
+          this.saveProblem.set(toApiProblem(err));
         },
       });
   }
@@ -243,7 +218,7 @@ export class DirectionFormPage implements OnInit, HasUnsavedChanges {
   private uniqueLabel() {
     return (control: AbstractControl<string>): ValidationErrors | null => {
       const label = control.value?.trim();
-      const taken = this.route()?.directions.some(
+      const taken = this.plan()?.directions.some(
         (d) => d.id !== this.directionId() && d.directionLabel === label,
       );
       return taken ? { duplicate: true } : null;

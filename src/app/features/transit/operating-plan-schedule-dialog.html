@@ -1,0 +1,17 @@
+<h2 mat-dialog-title>Schedule {{ data.name }}</h2>
+<form [formGroup]="form" (ngSubmit)="confirm()" novalidate>
+  <mat-dialog-content class="fields">
+    <p>Set the approved event’s effective period in Philippine time (UTC+8). Scheduling is separate from activating immediately; the server controls publication.</p>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Effective start (PHT)</mat-label>
+      <input matInput type="datetime-local" formControlName="start" required />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Effective end (PHT)</mat-label>
+      <input matInput type="datetime-local" formControlName="end" required />
+    </mat-form-field>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close type="button" cdkFocusInitial>Cancel</button>
+    <button mat-flat-button type="submit">Schedule approved plan</button>
+  </mat-dialog-actions>
+</form>

@@ -8,6 +8,7 @@ import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { apiError, direction, transitRoute } from '../../../testing/fixtures';
+import { PLAN_ID, PLAN_URL, planDirection, planResponse } from './operating-plan.fixtures';
 import { DirectionFormPage } from './direction-form.page';
 import { RouteFormPage } from './route-form.page';
 
@@ -198,50 +199,47 @@ describe('transit forms', () => {
   });
 
   describe('DirectionFormPage', () => {
-    const north = direction();
-    const south = direction({ id: 'd2', directionLabel: 'Southbound', originName: 'Colon', destinationName: 'Bulacao', status: 'DRAFT' });
+    const north = planDirection();
+    const south = planDirection(direction({ id: 'd2', directionLabel: 'Southbound', originName: 'Colon', destinationName: 'Bulacao', status: 'DRAFT' }));
+    const url = (id: string) => `${PLAN_URL}/${PLAN_ID}/directions/${id}`;
 
-    async function directionForm(id = north.id) {
+    async function directionForm(id = north.id, status: 'DRAFT' | 'APPROVED' = 'DRAFT') {
       const f = create(DirectionFormPage);
+      f.componentRef.setInput('routeId', transitRoute().id);
+      f.componentRef.setInput('planId', PLAN_ID);
       f.componentRef.setInput('directionId', id);
       await f.whenStable();
-      http.expectOne(LIST).flush({ routes: [transitRoute({ directions: [north, south] })] });
+      http.expectOne(LIST).flush({ routes: [transitRoute()] });
+      http.expectOne(`${PLAN_URL}/${PLAN_ID}`).flush(planResponse({ directions: [north, south], status }));
       await f.whenStable();
       return f;
     }
 
-    it('blocks a duplicate label on the same route before calling the API', async () => {
+    it('blocks a duplicate label in the selected plan', async () => {
       const f = await directionForm();
       setValue(f, 'directionLabel', 'Southbound');
       await submit(f);
-      expect(text(f)).toContain('Another direction on this route already uses this name.');
-      http.expectNone(`/api/admin/route-directions/${north.id}`);
+      expect(text(f)).toContain('Another direction');
+      http.expectNone(r => r.method === 'PATCH');
     });
 
-    it('patches only changed metadata and omits unchanged geometry and corridor', async () => {
+    it('patches only changed metadata with revision, never the canonical route', async () => {
       const f = await directionForm();
       setValue(f, 'originName', ' Bulacao Terminal ');
       await submit(f);
-      const req = http.expectOne(`/api/admin/route-directions/${north.id}`);
+      const req = http.expectOne(url(north.id));
       expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual({ originName: 'Bulacao Terminal' });
-      req.flush({ direction: direction({ originName: 'Bulacao Terminal' }) });
+      expect(req.request.body).toEqual({ expectedRevision: 1, originName: 'Bulacao Terminal' });
+      req.flush(planResponse({ revision: 2, directions: [{ ...north, originName: 'Bulacao Terminal' }, south] }));
       await f.whenStable();
-      expect(navigate).toHaveBeenCalledWith(['/transit/routes', transitRoute().id]);
+      expect(navigate).toHaveBeenCalledWith(['/transit/routes', transitRoute().id], { queryParams: { planId: PLAN_ID } });
+      http.expectNone(r => r.url.includes('/route-directions/'));
     });
 
-    it('confirms activation and keeps the form after a server failure', async () => {
-      const f = await directionForm(south.id);
-      const form = (f.componentInstance as unknown as { form: { controls: { status: { setValue(v: string): void; markAsDirty(): void } } } }).form;
-      form.controls.status.setValue('ACTIVE');
-      form.controls.status.markAsDirty();
-      await submit(f);
-      expect(dialogOpen.mock.calls[0][1].data.message).toContain('visible to commuters if its route is also Active');
-      http.expectOne(`/api/admin/route-directions/${south.id}`).flush(apiError('INTERNAL_ERROR', 'An unexpected error occurred', 'req-d'), { status: 500, statusText: 'Error' });
-      await f.whenStable();
-      expect(text(f)).toContain('The direction was not saved.');
-      expect(text(f)).toContain('req-d');
-      expect((f.componentInstance as DirectionFormPage).hasUnsavedChanges()).toBe(true);
+    it('does not allow editing an approved plan', async () => {
+      const f = await directionForm(north.id, 'APPROVED');
+      expect((f.nativeElement as HTMLElement).querySelector('form')).toBeNull();
+      http.expectNone(r => r.method === 'PATCH');
     });
 
     it('shows not-found for an unknown direction', async () => {
@@ -249,99 +247,26 @@ describe('transit forms', () => {
       expect(text(f)).toContain('Record not found');
     });
 
-    it.each(['', '0', '5001', '12.5'])('rejects invalid corridor %s before requesting impact or saving', async value => {
+    it.each(['', '0', '5001', '12.5'])('rejects invalid corridor %s before saving', async value => {
       const f = await directionForm();
       setValue(f, 'corridorM', value);
       await submit(f);
       expect(text(f)).toContain('Enter a whole number');
-      http.expectNone(r => r.url.includes('assignment-impact') || r.method === 'PATCH');
+      http.expectNone(r => r.method === 'PATCH');
     });
 
-    function preview() {
-      const req = http.expectOne(r => r.url.endsWith('/assignment-impact'));
-      expect(req.request.params.get('page')).toBe('1');
-      req.flush({ impact: { routeDirectionId: north.id, activeDirectAssignmentCount: 2,
-        activeGroupAssignmentCount: 3, affectedJeepneyCount: 42, affectedJeepneys: [] },
-        pagination: { page: 1, pageSize: 20, total: 42, totalPages: 3 } });
-    }
-
-    it('shows assignment impact before disabling an active direction and only writes after confirmation', async () => {
-      const f = await directionForm();
-      const form = (f.componentInstance as unknown as { form: { controls: { status: { setValue(v: string): void; markAsDirty(): void } } } }).form;
-      form.controls.status.setValue('ARCHIVED');
-      form.controls.status.markAsDirty();
-      confirm = false;
-      await submit(f);
-      http.expectNone({ method: 'PATCH', url: `/api/admin/route-directions/${north.id}` });
-      preview();
-      expect(dialogOpen.mock.calls[0][1].data).toMatchObject({ destructive: true, confirmLabel: 'Mark Archived' });
-      expect(dialogOpen.mock.calls[0][1].data.message).toContain('42 affected jeepneys');
-      expect(dialogOpen.mock.calls[0][1].data.message).toContain('no longer appear in commuter route lists');
-      await f.whenStable();
-      http.expectNone({ method: 'PATCH', url: `/api/admin/route-directions/${north.id}` });
-      confirm = true;
-      await submit(f);
-      preview();
-      const patch = http.expectOne({ method: 'PATCH', url: `/api/admin/route-directions/${north.id}` });
-      expect(patch.request.body).toEqual({ status: 'ARCHIVED' });
-      patch.flush({ direction: direction({ status: 'ARCHIVED' }) });
-      await f.whenStable();
-      expect(navigate).toHaveBeenCalledWith(['/transit/routes', transitRoute().id]);
-    });
-
-
-    it('confirms server totals before persisting a corridor-only patch', async () => {
+    it('keeps draft corridor on stale revision without canonical impact or writes', async () => {
       const f = await directionForm();
       setValue(f, 'corridorM', '150');
       await submit(f);
-      http.expectNone(`/api/admin/route-directions/${north.id}`);
-      preview();
-      expect(dialogOpen.mock.calls[0][1].data.message).toContain('42 affected jeepneys');
-      expect(dialogOpen.mock.calls[0][1].data.message).toContain('100 m to 150 m');
-      const req = http.expectOne(`/api/admin/route-directions/${north.id}`);
-      expect(req.request.body).toEqual({ corridorM: 150 });
-      req.flush({ direction: direction({ corridorM: 150 }) });
-      await f.whenStable();
-      expect(navigate).toHaveBeenCalled();
-    });
-
-    it('keeps the corridor draft after cancelled confirmation and blocks duplicate submissions', async () => {
-      const f = await directionForm();
-      setValue(f, 'corridorM', '5000');
-      confirm = false;
       await submit(f);
-      await submit(f);
-      preview();
+      const req = http.expectOne(url(north.id));
+      expect(req.request.body).toEqual({ expectedRevision: 1, corridorM: 150 });
+      req.flush(apiError('CONFLICT', 'Plan changed; reload', 'req-plan'), { status: 409, statusText: 'Conflict' });
       await f.whenStable();
-      http.expectNone(`/api/admin/route-directions/${north.id}`);
-      expect((f.componentInstance as DirectionFormPage).hasUnsavedChanges()).toBe(true);
-      expect((f.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[formcontrolname="corridorM"]')!.disabled).toBe(false);
-    });
-
-    it.each([403, 409, 500])('keeps corridor unsaved when impact returns %s', async status => {
-      const f = await directionForm();
-      setValue(f, 'corridorM', '150');
-      await submit(f);
-      http.expectOne(r => r.url.endsWith('/assignment-impact')).flush(apiError(
-        status === 409 ? 'ROUTE_ASSIGNMENT_CONFLICT' : 'FORBIDDEN', 'Preview unavailable', 'req-preview'),
-        { status, statusText: 'Failure' });
-      await f.whenStable();
-      http.expectNone(`/api/admin/route-directions/${north.id}`);
-      expect(text(f)).toContain('req-preview');
-      expect((f.componentInstance as DirectionFormPage).hasUnsavedChanges()).toBe(true);
-    });
-
-    it('maps a concurrent D3 server duplicate-label 409 to the name field and retains the draft', async () => {
-      const f = await directionForm();
-      setValue(f, 'directionLabel', 'New name');
-      await submit(f);
-      http.expectOne(`/api/admin/route-directions/${north.id}`).flush(
-        apiError('CONFLICT', 'Direction label already exists for this route', 'req-d3'),
-        { status: 409, statusText: 'Conflict' });
-      await f.whenStable();
-      expect(text(f)).toContain('Another direction on this route already uses this name');
-      expect(text(f)).toContain('req-d3');
-      expect((f.componentInstance as DirectionFormPage).hasUnsavedChanges()).toBe(true);
+      expect(text(f)).toContain('req-plan');
+      expect(f.componentInstance.hasUnsavedChanges()).toBe(true);
+      http.expectNone(r => r.url.includes('/assignment-impact') || r.url.includes('/route-directions/'));
     });
   });
 });

@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 
 import { apiError, direction, transitRoute } from '../../../testing/fixtures';
+import { PLAN_ID, planDirection, planResponse, planCatalogue } from './operating-plan.fixtures';
 import { RouteDetailPage } from './route-detail.page';
 import { RouteListPage } from './route-list.page';
 
@@ -132,31 +133,43 @@ describe('transit route pages', () => {
       return f;
     }
 
+    async function flushDetail(f: ComponentFixture<RouteDetailPage>, body: { routes: ReturnType<typeof transitRoute>[] }) {
+      await flush(f, body);
+      const route = body.routes.find(r => r.id === f.componentInstance.routeId());
+      if (!route) return;
+      const overrides = { routeId: route.id, directions: route.directions.map(d => planDirection(d)) };
+      const url = `${LIST}/${route.id}/plans`;
+      http.expectOne(url).flush(planCatalogue(overrides));
+      await f.whenStable();
+      http.expectOne(`${url}/${PLAN_ID}`).flush(planResponse(overrides));
+      await f.whenStable();
+    }
+
     it('shows route fields, directions with line size, edit links, and the geometry gate', async () => {
       const f = detail(r10.id);
-      await flush(f, { routes: [transitRoute({ directions: [direction(), direction({ id: 'd2', directionLabel: 'Southbound', status: 'DRAFT' })] })] });
+      await flushDetail(f, { routes: [transitRoute({ directions: [direction(), direction({ id: 'd2', directionLabel: 'Southbound', status: 'DRAFT' })] })] });
       expect(text(f)).toContain('10F · Bulacao - Colon');
       expect(rows(f)).toHaveLength(2);
       expect(rows(f)[0]).toContain('Bulacao → Colon');
       expect(rows(f)[0]).toContain('3 points · 100 m corridor');
       const el = f.nativeElement as HTMLElement;
       expect(el.querySelector(`a[href="/transit/routes/${r10.id}/edit"]`)).not.toBeNull();
-      expect(el.querySelector(`a[href="/transit/directions/${direction().id}/edit"]`)).not.toBeNull();
-      expect(el.querySelector(`a[href="/transit/directions/${direction().id}/geometry"]`)).not.toBeNull();
+      expect(el.querySelector(`a[href="/transit/routes/${r10.id}/plans/${PLAN_ID}/directions/${planDirection().id}/edit"]`)).not.toBeNull();
+      expect(el.querySelector(`a[href="/transit/routes/${r10.id}/plans/${PLAN_ID}/directions/${planDirection().id}/geometry"]`)).not.toBeNull();
       expect(el.querySelector('.contract-gate')?.textContent).toContain('Geometry scope is intentionally bounded');
-      expect(el.querySelector(`a[href="/transit/routes/${transitRoute().id}/directions/new"]`)).not.toBeNull();
+      expect(el.querySelector(`a[href="/transit/routes/${transitRoute().id}/plans/${PLAN_ID}/directions/new"]`)).not.toBeNull();
     });
 
     it('explains a route without directions or description', async () => {
       const f = detail('r11');
-      await flush(f, { routes: [r11, transitRoute({ id: 'r11x', description: null })] });
+      await flushDetail(f, { routes: [r11, transitRoute({ id: 'r11x', description: null })] });
       expect(text(f)).toContain('No directions yet');
       expect((f.nativeElement as HTMLElement).querySelector('tr.mat-mdc-header-row')).not.toBeNull();
     });
 
     it('filters direction names and endpoints without losing the grid header', async () => {
       const f = detail(r10.id);
-      await flush(f, { routes: [transitRoute({ directions: [direction(), direction({ id: 'd2', directionLabel: 'Southbound' })] })] });
+      await flushDetail(f, { routes: [transitRoute({ directions: [direction(), direction({ id: 'd2', directionLabel: 'Southbound' })] })] });
       const page = f.componentInstance as unknown as { search: { set(value: string): void }; status: { set(value: string): void } };
       page.search.set('southbound'); await f.whenStable();
       expect(rows(f)).toEqual([expect.stringContaining('Southbound')]);
@@ -171,16 +184,17 @@ describe('transit route pages', () => {
 
     it('opens metadata edit dialogs and links New direction to a dedicated route workspace', async () => {
       const f = detail(r10.id);
-      await flush(f, { routes: [r10] });
+      await flushDetail(f, { routes: [r10] });
       const page = f.nativeElement as HTMLElement;
-      expect(page.querySelector(`a[href="/transit/routes/${r10.id}/directions/new"]`)?.textContent).toContain('New direction');
+      expect(page.querySelector(`a[href="/transit/routes/${r10.id}/plans/${PLAN_ID}/directions/new"]`)?.textContent).toContain('Add direction');
       for (const [href, selector, inputName, expected] of [
         [`/transit/routes/${r10.id}/edit`, 'app-route-form-page', 'routeCode', r10.routeCode],
-        [`/transit/directions/${direction().id}/edit`, 'app-direction-form-page', 'directionLabel', direction().directionLabel],
+        [`/transit/routes/${r10.id}/plans/${PLAN_ID}/directions/${planDirection().id}/edit`, 'app-direction-form-page', 'directionLabel', direction().directionLabel],
       ]) {
         page.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)!.click();
         await f.whenStable();
         http.expectOne(LIST).flush({ routes: [r10] });
+        if (selector === 'app-direction-form-page') http.expectOne(`${LIST}/${r10.id}/plans/${PLAN_ID}`).flush(planResponse());
         await f.whenStable();
         const modal = document.querySelector<HTMLElement>(selector)!;
         expect(modal.querySelector('app-modal-form')).not.toBeNull();
@@ -191,9 +205,26 @@ describe('transit route pages', () => {
       }
     });
 
+    it('cancels stale route reads when navigation reuses the detail page', async () => {
+      const f = detail(r10.id);
+      await f.whenStable();
+      const previous = http.expectOne(LIST);
+      f.componentRef.setInput('routeId', r11.id);
+      await f.whenStable();
+      expect(previous.cancelled).toBe(true);
+      http.expectOne(LIST).flush({ routes: [r10, r11] });
+      await f.whenStable();
+      http.expectOne(`${LIST}/${r11.id}/plans`).flush(planCatalogue({ routeId: r11.id, directions: [] }));
+      await f.whenStable();
+      http.expectOne(`${LIST}/${r11.id}/plans/${PLAN_ID}`).flush(planResponse({ routeId: r11.id, directions: [] }));
+      await f.whenStable();
+      expect(text(f)).toContain('11A · Talamban - Carbon');
+      expect(text(f)).not.toContain('10F · Bulacao - Colon');
+    });
+
     it('shows not-found', async () => {
       const f = detail('missing');
-      await flush(f, { routes: [r10] });
+      await flushDetail(f, { routes: [r10] });
       expect(text(f)).toContain('Record not found');
     });
   });

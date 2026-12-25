@@ -9,11 +9,11 @@ import { Observable, Subject, of } from 'rxjs';
 import { apiError, direction, transitRoute } from '../../../testing/fixtures';
 import { Position } from './geometry-editor.utils';
 import { GEOMETRY_MAP_ENABLED, GeometryEditorPage } from './geometry-editor.page';
-import { TransitService } from './transit.service';
+import { PLAN_ID, PLAN_ROUTE_ID, PLAN_URL, planDirection, planResponse } from './operating-plan.fixtures';
 import { MapPlace } from './map-place-search';
 
 const LIST = '/api/admin/transit-routes';
-const PATCH = `/api/admin/route-directions/${direction().id}`;
+const PATCH = `${PLAN_URL}/${PLAN_ID}/directions/${planDirection().id}`;
 
 describe('GeometryEditorPage', () => {
   let fixture: ComponentFixture<GeometryEditorPage>;
@@ -36,48 +36,30 @@ describe('GeometryEditorPage', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    vi.spyOn(TestBed.inject(TransitService), 'assignmentImpact').mockReturnValue(of({
-      impact: { routeDirectionId: direction().id, activeDirectAssignmentCount: 2,
-        activeGroupAssignmentCount: 1, affectedJeepneyCount: 5, affectedJeepneys: [] },
-      pagination: { page: 1, pageSize: 20, total: 5, totalPages: 1 },
-    }));
     fixture = TestBed.createComponent(GeometryEditorPage);
-    fixture.componentRef.setInput('directionId', direction().id);
+    fixture.componentRef.setInput('routeId', PLAN_ROUTE_ID);
+    fixture.componentRef.setInput('planId', PLAN_ID);
+    fixture.componentRef.setInput('directionId', planDirection().id);
     await fixture.whenStable();
     http.expectOne(LIST).flush({ routes: [transitRoute()] });
+    http.expectOne(`${PLAN_URL}/${PLAN_ID}`).flush(planResponse());
     await fixture.whenStable();
   });
 
   afterEach(() => http.verify());
 
-  it('reads fresh assignment impact before any PATCH and fails closed on a conflict', async () => {
-    vi.mocked(TestBed.inject(TransitService).assignmentImpact).mockRestore();
+  it('uses the exact plan revision, never canonical assignment or geometry paths, and retains draft on conflict', async () => {
     page().selectedIndex.set(1);
     changeSelected(0.001, 0);
     page().save();
-    const req = http.expectOne(r => r.url === `${PATCH}/assignment-impact`);
-    expect(req.request.params.get('pageSize')).toBe('20');
-    expect(page().saving()).toBe(true);
-    http.expectNone(PATCH);
-    req.flush(apiError('ROUTE_ASSIGNMENT_CONFLICT', 'Ambiguous inherited assignments', 'req-impact'), {
-      status: 409, statusText: 'Conflict',
-    });
+    const req = http.expectOne(PATCH);
+    expect(req.request.body.expectedRevision).toBe(1);
+    http.expectNone(r => r.url.includes('/admin/route-directions/'));
+    req.flush(apiError('PLAN_REVISION_CONFLICT', 'Draft changed', 'req-revision'), { status:409, statusText:'Conflict' });
     await fixture.whenStable();
     expect(page().dirty()).toBe(true);
     expect(page().saving()).toBe(false);
-    expect(page().saveProblem()?.message).toContain('Ambiguous');
-    http.expectNone(PATCH);
-  });
-
-  it('cancels a pending impact preview on destroy', () => {
-    vi.mocked(TestBed.inject(TransitService).assignmentImpact).mockRestore();
-    page().selectedIndex.set(1);
-    changeSelected(0.001, 0);
-    page().save();
-    const req = http.expectOne(r => r.url === `${PATCH}/assignment-impact`);
-    fixture.destroy();
-    expect(req.cancelled).toBe(true);
-    http.expectNone(PATCH);
+    expect(page().saveProblem()?.message).toContain('Draft changed');
   });
 
   const page = () => fixture.componentInstance as unknown as {
@@ -214,7 +196,7 @@ describe('GeometryEditorPage', () => {
     page().save();
     const request=http.expectOne(PATCH);
     expect(request.request.body.geometry.coordinates).toEqual(geometry);
-    request.flush({direction:direction({geometry:request.request.body.geometry})});
+    request.flush(planResponse({ revision:2, directions:[planDirection(direction({geometry:request.request.body.geometry}))] }));
     expect(page().positions()).toEqual(anchors);
     expect(page().dirty()).toBe(false);
   });
@@ -294,15 +276,15 @@ describe('GeometryEditorPage', () => {
     expect(page().validation().valid).toBe(true);
   });
 
-  it('PATCHes only geometry, adopts the server result, and clears the draft', async () => {
+  it('PATCHes only geometry and revision, adopts the server result, and clears the draft', async () => {
     page().selectedIndex.set(1);
     changeSelected(0.001, 0);
     page().save();
     const request = http.expectOne(PATCH);
     expect(request.request.method).toBe('PATCH');
-    expect(Object.keys(request.request.body)).toEqual(['geometry']);
+    expect(request.request.body).toEqual({ geometry: expect.any(Object), expectedRevision: 1 });
     const saved = direction({ geometry: request.request.body.geometry });
-    request.flush({ direction: saved });
+    request.flush(planResponse({ revision:2, directions: [planDirection(saved)] }));
     await fixture.whenStable();
     expect(page().dirty()).toBe(false);
   });
@@ -334,7 +316,7 @@ describe('GeometryEditorPage', () => {
       page().save();
       const request = http.expectOne(PATCH);
       expect(page().saving()).toBe(true);
-      request.flush({ direction: direction({ geometry: request.request.body.geometry }) });
+      request.flush(planResponse({ revision:2, directions:[planDirection(direction({ geometry: request.request.body.geometry }))] }));
       expect(page().saving()).toBe(false);
     });
 
@@ -348,7 +330,7 @@ describe('GeometryEditorPage', () => {
       await page().importFile(fileEvent(lineGeoJson));
       expect(page().positions()).toEqual(submitted);
 
-      request.flush({ direction: direction({ geometry: request.request.body.geometry }) });
+      request.flush(planResponse({ revision:2, directions:[planDirection(direction({ geometry: request.request.body.geometry }))] }));
       await fixture.whenStable();
       expect(page().positions()).toEqual(submitted);
       expect(page().dirty()).toBe(false);
@@ -391,7 +373,7 @@ describe('GeometryEditorPage', () => {
       // Simulate a newer draft that bypassed the UI lock (defence in depth).
       const newer: Position[] = submitted.map(([lng, lat]) => [lng + 0.01, lat]);
       positionsSignal().set(newer);
-      request.flush({ direction: direction({ geometry: { type: 'LineString', coordinates: submitted } }) });
+      request.flush(planResponse({ revision:2, directions:[planDirection(direction({ geometry: { type: 'LineString', coordinates: submitted } }))] }));
       await fixture.whenStable();
       expect(page().positions()).toEqual(newer);
       expect(page().direction()?.geometry.coordinates).toEqual(submitted);
@@ -404,7 +386,7 @@ describe('GeometryEditorPage', () => {
       page().save();
       await importing;
       expect(page().importProblem()).toContain('a save started');
-      http.expectOne(PATCH).flush({ direction: direction() });
+      http.expectOne(PATCH).flush(planResponse({revision:2}));
     });
 
     it('cancels the request and applies nothing when destroyed during a save', () => {

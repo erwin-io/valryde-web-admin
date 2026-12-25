@@ -1,0 +1,20 @@
+mat-dialog-content {
+  min-width: 0;
+  overflow-x: hidden;
+  p { margin: 0 0 16px; color: var(--vr-text-secondary); }
+}
+.plan-list { display: grid; gap: 12px; }
+.plan-row {
+  border: 1px solid var(--vr-border); border-radius: 8px; padding: 16px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+}
+.plan-identity { min-width: 0; display: grid; gap: 6px; flex: 1 1 200px; overflow-wrap: anywhere; }
+.plan-identity small { color: var(--vr-text-secondary); }
+.badges, .row-actions, .create-actions, .form-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.create-actions, .form-actions { justify-content: flex-end; margin-top: 16px; }
+.plan-form { display: grid; gap: 16px; min-width: 0; }
+.plan-form p { margin: 0; }
+.date-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; min-width: 0; }
+mat-form-field { width: 100%; min-width: 0; }
+.error { display: flex; align-items: center; gap: 8px; color: var(--vr-error); }
+.muted { color: var(--vr-text-secondary); }

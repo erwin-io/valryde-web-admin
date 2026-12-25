@@ -16,7 +16,7 @@ export const TRANSIT_ROUTES: Routes = [
     loadComponent: () => import('./route-form.page').then((m) => m.RouteFormPage),
   },
   {
-    path: 'routes/:routeId/directions/new',
+    path: 'routes/:routeId/plans/:planId/directions/new',
     title: 'New direction · Valryde Admin',
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./geometry-editor.page').then(m => m.GeometryEditorPage),
@@ -33,15 +33,18 @@ export const TRANSIT_ROUTES: Routes = [
     loadComponent: () => import('./route-form.page').then((m) => m.RouteFormPage),
   },
   {
-    path: 'directions/:directionId/edit',
+    path: 'routes/:routeId/plans/:planId/directions/:directionId/edit',
     title: 'Edit direction · Valryde Admin',
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./direction-form.page').then((m) => m.DirectionFormPage),
   },
   {
-    path: 'directions/:directionId/geometry',
+    path: 'routes/:routeId/plans/:planId/directions/:directionId/geometry',
     title: 'Edit route line · Valryde Admin',
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./geometry-editor.page').then((m) => m.GeometryEditorPage),
   },
+  { path: 'routes/:routeId/directions/new', redirectTo: 'routes/:routeId', pathMatch: 'full' },
+  { path: 'directions/:directionId/edit', redirectTo: 'routes', pathMatch: 'full' },
+  { path: 'directions/:directionId/geometry', redirectTo: 'routes', pathMatch: 'full' },
 ];

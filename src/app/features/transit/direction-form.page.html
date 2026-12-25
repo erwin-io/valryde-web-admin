@@ -5,7 +5,7 @@
 } @else {
 <app-page-header
   title="Edit direction"
-  description="Update the direction name, endpoints, status, or corridor tolerance. Edit the route line in the geometry editor."
+  description="Update the direction within its draft operating plan. Edit the route line in the existing geometry editor."
   [breadcrumbs]="breadcrumbs()"
 />
 
@@ -23,14 +23,14 @@
     <app-page-state kind="error" title="This direction could not be loaded" [problem]="problem()" (retry)="load()" />
   }
   @case ('not-found') {
-    <app-page-state kind="not-found" message="No direction with this identifier exists." />
+    <app-page-state kind="not-found" message="Open an editable draft direction from Routes & directions." />
   }
   @default {
     <section class="panel form-panel" aria-labelledby="form-title">
       <h2 id="form-title" class="cdk-visually-hidden">Direction details</h2>
 
       @if (route(); as r) {
-        <p class="form-note">Route <strong>{{ r.routeCode }}</strong> · {{ r.publicName }} ({{ statusMeta[r.status].label }})</p>
+        <p class="form-note">Route <strong>{{ r.routeCode }}</strong> · {{ r.publicName }} · Plan {{ plan()?.name }}. Live service stays unchanged.</p>
       }
 
       @if (saveProblem(); as problem) {
@@ -51,7 +51,7 @@
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <ng-container *ngTemplateOutlet="fields" />
     <div class="form-actions">
-          <a mat-button [routerLink]="route() ? ['/transit/routes', route()!.id] : ['/transit/routes']">Cancel</a>
+          <a mat-button [routerLink]="route() ? ['/transit/routes', route()!.id] : ['/transit/routes']" [queryParams]="route() ? {planId: planId()} : {}">Cancel</a>
           <button mat-flat-button type="submit" [disabled]="saving() || !form.dirty">
             {{ saving() ? 'Saving…' : 'Save changes' }}
           </button>
@@ -63,9 +63,9 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Direction name</mat-label>
           <input matInput formControlName="directionLabel" maxlength="120" required />
-          <mat-hint>For example Northbound. Must be unique within the route.</mat-hint>
+          <mat-hint>For example Northbound. Must be unique within the selected plan.</mat-hint>
           @if (form.controls.directionLabel.hasError('duplicate')) {
-            <mat-error>Another direction on this route already uses this name.</mat-error>
+            <mat-error>Another direction in this plan already uses this name.</mat-error>
           } @else if (form.controls.directionLabel.invalid) {
             <mat-error>Enter a direction name of up to 120 characters.</mat-error>
           }
@@ -79,20 +79,20 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Route corridor (metres)</mat-label>
           <input matInput type="number" formControlName="corridorM" min="1" max="5000" step="1" required />
-          <mat-hint>Whole metres, 1–5,000. A server assignment-impact preview is required before saving.</mat-hint>
+          <mat-hint>Whole metres, 1–5,000. Applies only to the selected draft direction.</mat-hint>
           @if (form.controls.corridorM.invalid) {
             <mat-error>Enter a whole number from 1 to 5,000 metres.</mat-error>
           }
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Status</mat-label>
+          <mat-label>Direction inclusion</mat-label>
           <mat-select formControlName="status" required>
             @for (s of statuses; track s) {
-              <mat-option [value]="s">{{ statusMeta[s].label }}</mat-option>
+              <mat-option [value]="s">{{ s === 'ACTIVE' ? 'Configured for this plan' : statusMeta[s].label }}</mat-option>
             }
           </mat-select>
-          <mat-hint>Commuters see Active directions on Active routes.</mat-hint>
+          <mat-hint>Configured directions become effective only when this complete plan is approved and activated.</mat-hint>
         </mat-form-field>
 
         </div></ng-template>

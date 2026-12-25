@@ -1,0 +1,17 @@
+<h2 mat-dialog-title>Preview map · {{ data.name }}</h2>
+<mat-dialog-content>
+  <p>Read-only preview of the selected plan’s configured directions. No geometry or live service changes are made here.</p>
+  <div #mapHost class="map" aria-label="Map showing selected operating plan directions"></div>
+  @if (issue()) { <p role="status">Basemap resources may be unavailable. Review the direction list and use the draft editor for geometry updates.</p> }
+  <ul class="legend" aria-label="Plan direction legend">
+    @for (line of drawable(); track line.direction.id) {
+      <li>
+        <span class="swatch" [style.background]="line.color" aria-hidden="true"></span>
+        <span><strong>{{ line.direction.directionLabel }}</strong> · {{ line.direction.originName }} → {{ line.direction.destinationName }}
+          @if (!line.valid) { <small>Line unavailable</small> }
+        </span>
+      </li>
+    } @empty { <li>No directions configured yet.</li> }
+  </ul>
+</mat-dialog-content>
+<mat-dialog-actions align="end"><button mat-button mat-dialog-close cdkFocusInitial>Close preview</button></mat-dialog-actions>

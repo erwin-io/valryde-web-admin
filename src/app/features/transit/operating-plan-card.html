@@ -1,0 +1,101 @@
+<section class="panel plan-card" aria-labelledby="plan-title">
+  <div class="section-heading">
+    <div><h2 id="plan-title">Operating plan</h2>
+      <p>Choose which plan to view or edit. Selection does not change live service.</p>
+    </div>
+    <button mat-stroked-button type="button" (click)="manage()"
+      [disabled]="workspace.state() !== 'ready' && workspace.state() !== 'empty' || workspace.saving() || dialogOpen()">
+      <mat-icon>settings</mat-icon> Manage plans
+    </button>
+  </div>
+
+  @if (workspace.actionProblem(); as issue) {
+    <div class="action-error" role="alert"><mat-icon aria-hidden="true">error</mat-icon>
+      <span>{{ issue.message }} @if (issue.requestId) { (Request ID: <code>{{ issue.requestId }}</code>) }</span>
+    </div>
+  }
+
+  @switch (workspace.state()) {
+    @case ('loading') { <app-page-state kind="loading" title="Loading operating plan…" /> }
+    @case ('denied') { <app-page-state kind="denied" [problem]="workspace.problem()" /> }
+    @case ('error') {
+      <app-page-state kind="error" title="Operating plans could not be loaded" [problem]="workspace.problem()"
+        message="Live service cannot be confirmed. Reload current plan information before editing or publishing." (retry)="workspace.retry()" />
+    }
+    @case ('empty') { <app-page-state kind="empty" title="No operating plans" message="Create a draft to begin. No live operating plan was returned." /> }
+    @default {
+      @if (workspace.selected(); as plan) {
+        <div class="plan-grid">
+          <div class="selected-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Selected plan</mat-label>
+              <mat-select [ngModel]="workspace.selectedId()" (ngModelChange)="workspace.select($event)" [disabled]="workspace.saving() || dialogOpen()">
+                @for (item of workspace.catalogue().plans; track item.id) {
+                  <mat-option [value]="item.id">{{ item.name }} · {{ statusMeta[item.status].label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @let badge = statusMeta[plan.status];
+            <app-status-badge [label]="badge.label" [tone]="badge.tone" [icon]="badge.icon" />
+          </div>
+          <div class="field"><span>Service type</span><strong>{{ types[plan.serviceType] }}</strong></div>
+          <div class="field"><span>Scheduling</span>
+            @if (plan.scheduleStatus === 'NONE' && plan.effectiveStart && plan.effectiveEnd) {
+              <strong>Planned, not scheduled</strong>
+            } @else { <strong>{{ scheduleMeta[plan.scheduleStatus] }}</strong> }
+          </div>
+          <div class="field period"><span>Effective period (PHT)</span>
+            <strong>{{ plan.effectiveStart && plan.effectiveEnd ? date(plan.effectiveStart) + ' – ' + date(plan.effectiveEnd) : 'Not specified' }}</strong>
+          </div>
+        </div>
+        <div class="live-row">
+          @if (workspace.live(); as live) {
+            <app-status-badge [label]="(routeStatus() === 'ACTIVE' ? 'Live now · ' : 'Effective plan · ') + live.name" tone="success" icon="check_circle" />
+            @if (!workspace.isLive()) { <span>{{ live.name }} remains live until an approved plan is activated.</span> }
+            @if (workspace.isLive()) { <span>This is the current effective operating plan. Its direction set is read-only. @if (routeStatus() !== 'ACTIVE') { The route is not published. }</span> }
+          } @else if (workspace.catalogue().livePlanId) {
+            <app-status-badge label="Live plan unknown" tone="warning" icon="help" />
+            <button mat-button type="button" (click)="workspace.retry()">Refresh</button>
+          } @else {
+            <app-status-badge label="No live plan" tone="neutral" icon="pause_circle" />
+            <span>No effective plan has been published.</span>
+          }
+        </div>
+        @if (plan.lastReconcileError) { <p class="validation" role="alert">Scheduled transition requires attention: {{ plan.lastReconcileError }}</p> }
+        @if (plan.validation.errors.length && plan.status === 'DRAFT') {
+          <ul class="validation" aria-label="Review requirements">
+            @for (error of plan.validation.errors; track $index) { <li>{{ error }}</li> }
+          </ul>
+        }
+        @if (plan.validation.warnings?.length) {
+          <ul class="validation" aria-label="Review notes">
+            @for (warning of plan.validation.warnings; track $index) { <li>{{ warning }}</li> }
+          </ul>
+        }
+        <div class="actions">
+          @if (canArchive(plan)) {
+            <button mat-button type="button" (click)="action('archive')" [disabled]="workspace.saving() || dialogOpen()">Archive plan</button>
+          }
+          @if (canReturn(plan)) {
+            <button mat-stroked-button type="button" (click)="action('return-to-draft')" [disabled]="workspace.saving() || dialogOpen()">Return to draft</button>
+          }
+          @if (plan.status === 'DRAFT' && !workspace.isLive()) {
+            <button mat-flat-button type="button" (click)="action('submit')"
+              [disabled]="!plan.validation.canSubmit || workspace.saving() || dialogOpen()">Submit for review</button>
+          } @else if (plan.status === 'IN_REVIEW') {
+            <button mat-flat-button type="button" (click)="action('approve')" [disabled]="workspace.saving() || dialogOpen()">Approve plan</button>
+          } @else if (plan.status === 'APPROVED') {
+            @if (['SCHEDULED', 'APPLIED', 'OVERDUE'].includes(plan.scheduleStatus)) {
+              <button mat-stroked-button type="button" (click)="action('cancel-schedule')" [disabled]="workspace.saving() || dialogOpen()">Cancel schedule</button>
+            } @else if (plan.kind === 'EVENT' && !workspace.isLive()) {
+              <button mat-stroked-button type="button" (click)="action('schedule')" [disabled]="workspace.saving() || dialogOpen()">Schedule plan</button>
+            }
+            @if (canActivate(plan)) {
+              <button mat-flat-button type="button" (click)="action('activate')" [disabled]="workspace.saving() || dialogOpen()">Activate plan</button>
+            }
+          }
+        </div>
+      }
+    }
+  }
+</section>

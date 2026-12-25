@@ -1,0 +1,7 @@
+mat-dialog-content { min-width: 0; overflow-x: hidden; }
+p { margin: 0 0 12px; color: var(--vr-text-secondary); }
+.map { box-sizing: border-box; width: 100%; height: clamp(220px, 52vh, 500px); border: 1px solid var(--vr-border); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+.legend { list-style: none; padding: 0; display: grid; gap: 8px; margin: 16px 0 0; }
+.legend li { display: flex;align-items: flex-start;gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.swatch { width: 20px; height: 5px; margin-top: 8px; flex-shrink: 0; border-radius: 3px; }
+small { display: block; color: var(--vr-warning); }

@@ -2,7 +2,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 
-export interface TransitDialogData { routeId?: string; directionId?: string }
+export interface TransitDialogData { routeId?: string; planId?: string; directionId?: string }
 
 /** Keep modified-click links usable for direct URLs; ordinary clicks open a modal. */
 export function useDialog(event: MouseEvent): boolean {

@@ -12,7 +12,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import * as maplibregl from 'maplibre-gl';
 import { GeoJSONSource, LngLatBounds, Map, MapMouseEvent, Marker, StyleSpecification } from 'maplibre-gl';
-import { Subscription, filter, finalize, switchMap } from 'rxjs';
+import { Subscription, filter, finalize, forkJoin, switchMap } from 'rxjs';
 
 import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { HasUnsavedChanges } from '../../shared/forms/unsaved-changes.guard';
@@ -34,7 +34,9 @@ import {
   samePositions,
   validatePositions,
 } from './geometry-editor.utils';
-import { AdminTransitRoute, RouteDirection } from './transit.models';
+import { AdminTransitRoute } from './transit.models';
+import { OperatingPlan, PlanDirection } from './operating-plan.models';
+import { OperatingPlanService } from './operating-plan.service';
 import { TransitService } from './transit.service';
 import { MapPlace, MapPlaceSearch, placeCamera } from './map-place-search';
 import { PlaceLabelField } from './place-label-field';
@@ -64,6 +66,7 @@ export const GEOMETRY_MAP_ENABLED = new InjectionToken<boolean>('GEOMETRY_MAP_EN
 })
 export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   private readonly service = inject(TransitService);
+  private readonly planService = inject(OperatingPlanService);
   private readonly dialog = inject(MatDialog);
   private readonly progress = inject(MutationProgress);
   private readonly snackBar = inject(MatSnackBar);
@@ -77,6 +80,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   readonly directionId = input('');
   readonly routeId = input('');
+  readonly planId = input('');
   protected readonly creating = computed(() => !!this.routeId() && !this.directionId());
   protected readonly form = inject(NonNullableFormBuilder).group({
     directionLabel: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
@@ -101,7 +105,8 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   protected readonly snapProblem = signal<string | null>(null);
   protected readonly editingLocked = computed(() => this.saving() || this.routing());
   protected readonly route = signal<AdminTransitRoute | null>(null);
-  protected readonly direction = signal<RouteDirection | null>(null);
+  protected readonly direction = signal<PlanDirection | null>(null);
+  protected readonly plan = signal<OperatingPlan | null>(null);
   protected readonly positions = signal<Position[]>([]);
   protected readonly selectedIndex = signal<number | null>(null);
   private readonly roadShape = signal<RoadShape | null>(null);
@@ -124,6 +129,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       { label: 'Transit Network' },
       { label: 'Routes & directions', link: '/transit/routes' },
       { label: route?.routeCode ?? 'Route', link: route ? `/transit/routes/${route.id}` : undefined },
+      { label: this.plan()?.name ?? 'Operating plan' },
       { label: this.creating() ? 'New direction' : `${direction?.directionLabel ?? 'Direction'} geometry` },
     ];
   });
@@ -145,14 +151,14 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   constructor() {
     effect(() => {
-      const routeId = this.routeId(), directionId = this.directionId();
+      const routeId = this.routeId(), directionId = this.directionId(), planId = this.planId();
       untracked(() => {
         this.created = false;
         this.draftEpoch++; this.routing.set(false); this.roadShape.set(null); this.snapProblem.set(null);
         this.form.reset({ directionLabel: '', originName: '', destinationName: '', corridorM: 100 });
         this.positions.set([]); this.selectedIndex.set(null);
         this.undoStack.set([]); this.redoStack.set([]);
-        this.load(routeId, directionId);
+        this.load(routeId, directionId, planId);
       });
     });
     if (this.mapEnabled) void this.loadRoadNetwork();
@@ -189,34 +195,39 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     return !this.created && (this.dirty() || this.routing() || (this.creating() && this.form.dirty));
   }
 
-  protected load(routeId = this.routeId(), directionId = this.directionId()): void {
+  protected load(routeId = this.routeId(), directionId = this.directionId(), planId = this.planId()): void {
     this.request?.unsubscribe();
-    this.draftEpoch++;this.routing.set(false);this.snapProblem.set(null);
-    this.route.set(null); this.direction.set(null);
-    this.state.set('loading');
-    this.problem.set(null);
-    this.request = this.service
-      .listRoutes()
+    this.draftEpoch++; this.routing.set(false); this.snapProblem.set(null);
+    this.route.set(null); this.direction.set(null); this.plan.set(null);
+    this.state.set('loading'); this.problem.set(null);
+    if (!routeId || !planId) { this.state.set('not-found'); return; }
+    this.request = forkJoin({ routes: this.service.listRoutes(), response: this.planService.get(routeId, planId) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (routes) => {
-          const route = (routeId && !directionId
-            ? routes.find(candidate => candidate.id === routeId)
-            : routes.find(candidate => candidate.directions.some(d => d.id === directionId))) ?? null;
-          const direction = route?.directions.find(candidate => candidate.id === directionId) ?? null;
-          this.route.set(route);
+        next: ({ routes, response }) => {
+          const route = routes.find(candidate => candidate.id === routeId) ?? null;
+          const plan = response.plan;
+          const direction = plan.directions.find(candidate => candidate.id === directionId) ?? null;
+          if (!route || plan.routeId !== routeId || plan.id !== planId || (!this.creating() && !direction)) {
+            this.state.set('not-found');
+            return;
+          }
+          this.route.set(route); this.plan.set(plan);
+          if (plan.status !== 'DRAFT' || response.livePlanId === plan.id) {
+            this.state.set('denied');
+            return;
+          }
           this.direction.set(direction);
           this.installSaved(direction?.geometry.coordinates ?? []);
           this.selectedIndex.set(direction?.geometry.coordinates.length ? 0 : null);
-          this.undoStack.set([]);
-          this.redoStack.set([]);
-          this.state.set(route && (this.creating() || direction) ? 'ready' : 'not-found');
+          this.undoStack.set([]); this.redoStack.set([]);
+          this.state.set('ready');
           queueMicrotask(() => this.renderMap(true));
         },
         error: (error: unknown) => {
           const problem = toApiProblem(error);
           this.problem.set(problem);
-          this.state.set(problem.status === 403 ? 'denied' : 'error');
+          this.state.set(problem.status === 403 ? 'denied' : problem.status === 404 ? 'not-found' : 'error');
         },
       });
   }
@@ -356,33 +367,37 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     if (this.creating()) { this.create(); return; }
     const direction = this.direction();
     const route = this.route();
-    if (this.editingLocked() || !direction || !route || !this.dirty() || !this.validation().valid) return;
+    const plan = this.plan();
+    if (this.editingLocked() || this.state() !== 'ready' || !direction || !route || !plan || plan.status !== 'DRAFT' || !this.dirty() || !this.validation().valid) return;
 
     const submitted = clonePositions(this.canonicalPositions());
     this.saveProblem.set(null);
     this.setSaving(true);
-    this.service.assignmentImpact(direction.id)
-      .pipe(
-        switchMap(({ impact }) => this.dialog
-          .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data: {
-            title: 'Save canonical route line?',
-            message: `${direction.status === 'ACTIVE' || route.status === 'ACTIVE' ? 'This direction or its route is Active. ' : ''}Server preview: ${impact.affectedJeepneyCount} affected jeepneys; ${impact.activeDirectAssignmentCount} active direct assignments; ${impact.activeGroupAssignmentCount} active group assignments. The canonical line changes immediately. This is a current snapshot; assignments can change before saving.`,
-            confirmLabel: 'Save route line',
-          } }).afterClosed()),
+    this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data: {
+      title: 'Save draft route line?',
+      message: `Save the edited line for ${direction.directionLabel} in ${plan.name}. It does not change live service.`,
+      confirmLabel: 'Save draft line',
+    } }).afterClosed().pipe(
         filter((confirmed) => confirmed === true),
-        switchMap(() => this.progress.run(() => this.service.updateDirection(direction.id, { geometry: asLineString(submitted) }))),
+        switchMap(() => this.progress.run(() => this.planService.updateDirection(route.id, plan.id, direction.id, plan.revision, { geometry: asLineString(submitted) }))),
         // Runs on success, failure, cancelled confirmation, and destroy (takeUntilDestroyed unsubscribes).
         finalize(() => this.setSaving(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (saved) => {
+        next: (response) => {
+          const saved = response.plan.directions.find(item => item.id === direction.id);
+          if (!saved || response.plan.id !== plan.id || response.plan.routeId !== route.id) {
+            this.saveProblem.set(toApiProblem(new Error('Saved plan direction did not match the editor. Reload the draft.')));
+            return;
+          }
+          this.plan.set(response.plan);
           this.direction.set(saved);
           if (samePositions(this.canonicalPositions(), submitted)) {
             if (!this.roadShape() || !samePositions(saved.geometry.coordinates, submitted)) this.installSaved(saved.geometry.coordinates);
             this.undoStack.set([]);
             this.redoStack.set([]);
-            this.snackBar.open('Canonical route line saved.', 'Dismiss', { duration: 5000 });
+            this.snackBar.open('Draft route line saved.', 'Dismiss', { duration: 5000 });
           } else {
             // Defensive: never discard a newer draft; the saved line becomes the new baseline only.
             this.snackBar.open('Route line saved. Newer unsaved edits were kept.', 'Dismiss', { duration: 5000 });
@@ -395,12 +410,13 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
 
   private create(): void {
     const route = this.route();
-    if (this.editingLocked() || this.created || this.state() !== 'ready' || !route || route.id !== this.routeId()) return;
+    const plan = this.plan();
+    if (this.editingLocked() || this.created || this.state() !== 'ready' || !route || !plan || plan.status !== 'DRAFT' || route.id !== this.routeId()) return;
     this.saveProblem.set(null);
     this.form.markAllAsTouched();
     if (this.form.invalid || !this.validation().valid) return;
     const value = this.form.getRawValue();
-    if (route.directions.some(d => d.directionLabel === value.directionLabel.trim())) {
+    if (plan.directions.some(d => d.directionLabel === value.directionLabel.trim())) {
       this.form.controls.directionLabel.setErrors({ duplicate: true });
       return;
     }
@@ -408,30 +424,27 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
       destinationName: value.destinationName.trim(), corridorM: value.corridorM, geometry: asLineString(this.canonicalPositions()) };
     this.setSaving(true);
     this.form.disable();
-    this.progress.run(() => this.service.createDirection(route.id, input)).pipe(
+    this.progress.run(() => this.planService.createDirection(route.id, plan.id, plan.revision, input)).pipe(
       finalize(() => { if (this.form.disabled) this.form.enable(); this.setSaving(false); }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
         this.created = true;
         this.snackBar.open('Draft direction created.', 'Dismiss', { duration: 5000 });
-        void this.router.navigate(['/transit/routes', route.id]);
+        void this.router.navigate(['/transit/routes', route.id], { queryParams: { planId: plan.id } });
       },
       error: (error: unknown) => {
         this.form.enable();
         const problem = toApiProblem(error);
         this.saveProblem.set(problem);
-        if (problem.status === 409 && problem.code === 'CONFLICT') {
-          this.form.controls.directionLabel.setErrors({ duplicate: true });
-          this.form.controls.directionLabel.markAsTouched();
-        }
+
       },
     });
   }
 
   protected close(): void {
     const route = this.route();
-    void this.router.navigate(route ? ['/transit/routes', route.id] : ['/transit/routes']);
+    void this.router.navigate(route ? ['/transit/routes', route.id] : ['/transit/routes'], route && this.planId() ? { queryParams: { planId: this.planId() } } : {});
   }
 
   private setSaving(saving: boolean): void {

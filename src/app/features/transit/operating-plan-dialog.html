@@ -1,0 +1,94 @@
+<h2 mat-dialog-title>Manage operating plans</h2>
+<mat-dialog-content>
+  @if (mode() === 'list') {
+    <p>Select a plan to view its directions or create a separate draft. No live service changes until an approved plan is activated.</p>
+    <div class="plan-list">
+      @for (plan of data.catalogue.plans; track plan.id) {
+        @let badge = statusMeta[plan.status];
+        <div class="plan-row">
+          <div class="plan-identity">
+            <strong>{{ plan.name }}</strong>
+            <small>{{ serviceTypeMeta[plan.serviceType] }} · {{ plan.kind === 'NORMAL' ? 'Normal service' : 'Event service' }}</small>
+            <div class="badges">
+              <app-status-badge [label]="badge.label" [tone]="badge.tone" [icon]="badge.icon" />
+              @if (plan.id === data.catalogue.livePlanId) {
+                <app-status-badge label="Live now" tone="success" icon="check_circle" />
+              }
+              @if (plan.id === data.catalogue.defaultPlanId) {
+                <app-status-badge label="Default" tone="info" icon="home" />
+              }
+            </div>
+          </div>
+          <div class="row-actions">
+            @if (plan.status === 'DRAFT' && plan.id !== data.catalogue.livePlanId) {
+              <button mat-button type="button" (click)="startEdit(plan)"><mat-icon>edit</mat-icon> Edit setup</button>
+            }
+            <button mat-stroked-button type="button" (click)="choose(plan.id)">
+              {{ plan.id === data.selectedId ? 'View selected' : 'View plan' }}
+            </button>
+          </div>
+        </div>
+      } @empty {
+        <p>No operating plans yet.</p>
+      }
+    </div>
+    <div class="create-actions">
+      <button mat-stroked-button type="button" (click)="startCreate(true)" [disabled]="!copySource">
+        <mat-icon>content_copy</mat-icon> {{ copySource?.status === 'LEGACY' ? 'Copy legacy as draft' : 'Copy normal as draft' }}
+      </button>
+      <button mat-flat-button type="button" (click)="startCreate()"><mat-icon>add</mat-icon> New draft</button>
+    </div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate class="plan-form">
+      <p>{{ mode() === 'create' ? 'Create an isolated draft. It will not change live service.' : 'Edit this draft’s service setup.' }}</p>
+      @if (copyFrom(); as source) {
+        <p>Copy directions from <strong>{{ source.name }}</strong>. The originals remain unchanged.</p>
+      }
+      @if (problem(); as issue) {
+        <div class="error" role="alert"><mat-icon aria-hidden="true">error</mat-icon>
+          <span>{{ issue.message }} @if (issue.requestId) { (Request ID: <code>{{ issue.requestId }}</code>) }</span>
+        </div>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Plan name</mat-label><input matInput formControlName="name" maxlength="120" required />
+        <mat-error>Enter a plan name of up to 120 characters.</mat-error>
+      </mat-form-field>
+      @if (mode() === 'create') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Plan kind</mat-label><mat-select formControlName="kind">
+            <mat-option value="NORMAL">Normal service</mat-option><mat-option value="EVENT">Event or temporary service</mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Service type</mat-label><mat-select formControlName="serviceType">
+          @for (type of types; track type) { <mat-option [value]="type">{{ serviceTypeMeta[type] }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      @if (mode() === 'edit' && editing()?.kind === 'EVENT') {
+        <mat-checkbox formControlName="schedule">Set an optional planned effective period</mat-checkbox>
+        @if (form.controls.schedule.value) {
+          <p class="muted">Philippine time (UTC+8). Approval and explicit scheduling are still required.</p>
+          <div class="date-grid">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Effective start (PHT)</mat-label><input matInput type="datetime-local" formControlName="start" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Effective end (PHT)</mat-label><input matInput type="datetime-local" formControlName="end" />
+            </mat-form-field>
+          </div>
+        }
+        @if (scheduleError()) { <p class="error" role="alert">{{ scheduleError() }}</p> }
+      } @else if (mode() === 'create') {
+        <p class="muted">After creating an event draft, edit its setup to assign optional planned dates.</p>
+      }
+      <div class="form-actions">
+        <button mat-button type="button" [disabled]="saving()" (click)="back()">Back</button>
+        <button mat-flat-button type="submit" [disabled]="saving()">{{ mode() === 'create' ? 'Create draft' : 'Save setup' }}</button>
+      </div>
+    </form>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [disabled]="saving()" mat-dialog-close>Close</button>
+</mat-dialog-actions>

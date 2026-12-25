@@ -1,0 +1,11 @@
+app-operating-plan-card + .panel { margin-top: 16px; }
+.plan-directions-heading { flex-wrap: wrap; }
+.plan-directions-heading p { margin: 6px 0 0; color: var(--vr-text-secondary); font: var(--mat-sys-body-medium); }
+.direction-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.details-table .actions-cell { min-width: 110px; white-space: nowrap; }
+.plan-footnote { margin: 0 24px 16px; color: var(--vr-text-secondary); font: var(--mat-sys-body-medium); }
+@media (max-width: 600px) {
+  .plan-directions-heading { padding-inline: 16px; align-items: flex-start; }
+  .direction-actions { width: 100%; }
+  .direction-actions > * { flex: 1 1 120px; }
+}

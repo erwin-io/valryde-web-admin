@@ -1,0 +1,4 @@
+.fields { display: grid; gap: 16px; min-width: 0; }
+.fields p { margin: 0; color: var(--vr-text-secondary); }
+mat-form-field { min-width: 0; width: 100%; }
+.fields .error { color: var(--vr-error); }
