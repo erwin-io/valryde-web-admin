@@ -132,6 +132,22 @@ describe('Create plan-local draft direction', () => {
     if (status === 409) expect(text()).toContain('Rejected');
     expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[formcontrolname="originName"]')!.value).toBe(' Colon ');
   });
+  it('shows the save-time duplicate error on the create editor and preserves the unsaved waypoints', async () => {
+    await ready(); values();
+    const navigate = vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
+    page().save();
+    http.expectOne(POST).flush(apiError('VALIDATION_ERROR','Cannot save this direction: its path duplicates the existing direction “To Urgello”.','req-overlap'),{status:400,statusText:'Invalid'});
+    await fixture.whenStable();
+    expect(text()).toContain('Cannot save this direction');
+    expect(text()).toContain('To Urgello');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    expect(page().form.controls.originName.value).toBe(' Colon ');
+    page().save();
+    http.expectOne(POST).flush(planResponse({revision:2}));
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalled();
+  });
   it('shows denied parent-route read without offering creation', async () => {
     const plan = http.expectOne(`${PLAN_URL}/${PLAN_ID}`);
     http.expectOne(LIST).flush(apiError('FORBIDDEN', 'Denied'), { status: 403, statusText: 'Forbidden' });

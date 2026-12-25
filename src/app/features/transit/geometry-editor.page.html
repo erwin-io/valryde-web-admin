@@ -59,6 +59,12 @@
         </section>
 
         <aside class="panel controls" aria-labelledby="controls-title">
+          @if (saveProblem(); as error) {
+            <div class="inline-alert" role="alert">
+              {{ creating() ? 'Direction not created.' : 'The route line was not saved.' }} {{ error.message }}
+              @if (error.requestId) { (Request ID: <code>{{ error.requestId }}</code>) }
+            </div>
+          }
           @if (creating()) {
             <section aria-labelledby="direction-details-title">
               <h2 id="direction-details-title">Direction details</h2>
@@ -126,19 +132,10 @@
           @if (importProblem()) { <p class="field-error" role="alert">{{ importProblem() }}</p> }
           </details>
 
-          @if (invalidSavedOverlap()) {
-            <div class="inline-alert" role="alert">The saved direction has an invalid same-direction overlap in this operating plan. Edit the line or remove the duplicate before submitting the plan.</div>
-          }
           @if (!validation().valid) {
             <div class="validation" role="alert">
               <strong>Fix the route line before saving:</strong>
               <ul>@for (error of validation().errors; track error) { <li>{{ error }}</li> }</ul>
-            </div>
-          }
-          @if (saveProblem(); as error) {
-            <div class="inline-alert" role="alert">
-              {{ creating() ? 'Direction not created.' : 'The route line was not saved.' }} {{ error.message }}
-              @if (error.requestId) { (Request ID: <code>{{ error.requestId }}</code>) }
             </div>
           }
           <p class="preview-note"><mat-icon aria-hidden="true">info</mat-icon> Undo and redo apply only to this unsaved draft. {{ creating() ? 'Review the route before creating the draft direction.' : 'Corridor width, stops, and geofences are not changed here.' }}</p>

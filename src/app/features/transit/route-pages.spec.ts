@@ -160,27 +160,13 @@ describe('transit route pages', () => {
       expect(el.querySelector(`a[href="/transit/routes/${transitRoute().id}/plans/${PLAN_ID}/directions/new"]`)).not.toBeNull();
     });
 
-    it('marks conflicting draft rows invalid and disables submission while keeping map editing available', async () => {
+    it('keeps the direction table free of status or pair-level duplicate badges', async () => {
       const f = detail(r10.id);
-      await flush(f, { routes: [r10] });
-      const directions = [
-        planDirection(direction(), {status:'DRAFT',directionLabel:'Full'}),
-        planDirection(direction({id:'short'}), {status:'DRAFT',directionLabel:'Short'}),
-        planDirection(direction({id:'reverse'}), {status:'ACTIVE',directionLabel:'Reverse'}),
-      ];
-      const overrides = { routeId:r10.id, directions, validation: {
-        canSubmit:false, requiredDirectionCount:2, errors:['Short duplicates the start of the same directed path with Full.'],
-        matches:[{disposition:'error' as const,samePlan:true,candidateDirectionId:directions[0].id,matchedDirectionId:directions[1].id}],
-      }};
-      const url = `${LIST}/${r10.id}/plans`;
-      http.expectOne(url).flush(planCatalogue(overrides)); await f.whenStable();
-      http.expectOne(`${url}/${PLAN_ID}`).flush(planResponse(overrides)); await f.whenStable();
-      expect(rows(f).filter(row=>row.includes('Invalid overlap'))).toHaveLength(2);
-      expect(rows(f).find(row=>row.includes('Reverse'))).not.toContain('Invalid overlap');
-      expect(text(f)).toContain('Short duplicates the start');
-      const el=f.nativeElement as HTMLElement;
-      expect(Array.from(el.querySelectorAll('button')).find(b=>b.textContent?.includes('Submit for review'))?.disabled).toBe(true);
-      expect(el.querySelector(`a[href="/transit/routes/${r10.id}/plans/${PLAN_ID}/directions/${directions[1].id}/geometry"]`)).not.toBeNull();
+      await flushDetail(f, {routes:[transitRoute({directions:[direction(),direction({id:'short',status:'DRAFT'})]})]});
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('table[aria-label="Route directions"] .mat-column-status')).toBeNull();
+      expect(rows(f).every(row=>!row.includes('Invalid overlap'))).toBe(true);
+      expect(el.querySelector(`a[href="/transit/routes/${r10.id}/plans/${PLAN_ID}/directions/${planDirection().id}/geometry"]`)).not.toBeNull();
     });
 
     it('explains a route without directions or description', async () => {
@@ -193,16 +179,15 @@ describe('transit route pages', () => {
     it('filters direction names and endpoints without losing the grid header', async () => {
       const f = detail(r10.id);
       await flushDetail(f, { routes: [transitRoute({ directions: [direction(), direction({ id: 'd2', directionLabel: 'Southbound' })] })] });
-      const page = f.componentInstance as unknown as { search: { set(value: string): void }; status: { set(value: string): void } };
+      const page = f.componentInstance as unknown as { search: { set(value: string): void } };
       page.search.set('southbound'); await f.whenStable();
       expect(rows(f)).toEqual([expect.stringContaining('Southbound')]);
       page.search.set('not-found'); await f.whenStable();
       expect(rows(f)).toHaveLength(0);
       expect((f.nativeElement as HTMLElement).querySelector('tr.mat-mdc-header-row')).not.toBeNull();
       expect(text(f)).toContain('No directions match these filters');
-      page.search.set(''); page.status.set('ACTIVE'); await f.whenStable();
+      page.search.set(''); await f.whenStable();
       expect(rows(f)).toHaveLength(2);
-      expect((f.nativeElement as HTMLElement).querySelector('app-filter-panel mat-chip')?.textContent).toContain('Active');
     });
 
     it('opens metadata edit dialogs and links New direction to a dedicated route workspace', async () => {

@@ -62,6 +62,18 @@ describe('GeometryEditorPage', () => {
     expect(page().saveProblem()?.message).toContain('Draft changed');
   });
 
+  it('keeps a geometry edit unsaved and displays a duplicate error only after saving', async () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Cannot save this direction');
+    page().selectedIndex.set(1);
+    changeSelected(.001,0);
+    page().save();
+    http.expectOne(PATCH).flush(apiError('VALIDATION_ERROR','Cannot save this direction: existing direction “To Urgello” overlaps it.','req-overlap'),{status:400,statusText:'Invalid'});
+    await fixture.whenStable();
+    expect(page().dirty()).toBe(true);
+    expect(page().saving()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Cannot save this direction');
+  });
+
   const page = () => fixture.componentInstance as unknown as {
     positions: () => Position[];
     dirty: () => boolean;

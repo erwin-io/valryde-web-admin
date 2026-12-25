@@ -35,24 +35,9 @@ export interface PlanDirection {
   status: RecordStatus;
 }
 
-export interface PlanSimilarityMatch {
-  disposition: 'error' | 'warning';
-  samePlan: boolean;
-  candidateDirectionId: string;
-  matchedDirectionId: string;
-}
-
 export interface OperatingPlan extends OperatingPlanSummary {
   directions: PlanDirection[];
-  validation: { canSubmit: boolean; requiredDirectionCount: number; errors: string[]; warnings?: string[]; matches?: PlanSimilarityMatch[] };
-}
-
-/** Derived review status only; do not change the persisted direction lifecycle. */
-export function invalidOverlapDirectionIds(plan: OperatingPlan | null | undefined): ReadonlySet<string> {
-  const matches = plan?.validation.matches;
-  return new Set((Array.isArray(matches) ? matches : [])
-    .filter(match => match?.samePlan && match.disposition === 'error')
-    .flatMap(match => [match.candidateDirectionId, match.matchedDirectionId]));
+  validation: { canSubmit: boolean; requiredDirectionCount: number; errors: string[]; warnings?: string[]; matches?: unknown };
 }
 
 export interface PlanPointers { livePlanId: string | null; defaultPlanId: string | null }

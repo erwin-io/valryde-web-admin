@@ -37,7 +37,7 @@ import {
   validatePositions,
 } from './geometry-editor.utils';
 import { AdminTransitRoute } from './transit.models';
-import { invalidOverlapDirectionIds, OperatingPlan, PlanDirection } from './operating-plan.models';
+import { OperatingPlan, PlanDirection } from './operating-plan.models';
 import { OperatingPlanService } from './operating-plan.service';
 import { TransitService } from './transit.service';
 import { MapPlace, MapPlaceSearch, placeCamera } from './map-place-search';
@@ -121,7 +121,6 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
   protected readonly route = signal<AdminTransitRoute | null>(null);
   protected readonly direction = signal<PlanDirection | null>(null);
   protected readonly plan = signal<OperatingPlan | null>(null);
-  protected readonly invalidSavedOverlap = computed(() => invalidOverlapDirectionIds(this.plan()).has(this.directionId()));
   protected readonly positions = signal<Position[]>([]);
   protected readonly selectedIndex = signal<number | null>(null);
   private readonly roadShape = signal<RoadShape | null>(null);

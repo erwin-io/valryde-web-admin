@@ -19,13 +19,12 @@ import { OperatingPlanCard } from './operating-plan-card';
 import { OperatingPlanPreviewDialog, OperatingPlanPreviewData } from './operating-plan-preview-dialog';
 import { OperatingPlanWorkspace } from './operating-plan.workspace';
 import { samePositions } from './geometry-editor.utils';
-import { invalidOverlapDirectionIds, PlanDirection } from './operating-plan.models';
+import { PlanDirection } from './operating-plan.models';
 import { MatDialog } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
 import { MatIconModule } from '@angular/material/icon';
@@ -37,11 +36,10 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { TableEmpty, TableFrame } from '../../shared/ui/table-frame';
-import { FilterPanel } from '../../shared/ui/filter-panel';
 import { RouteFormPage } from './route-form.page';
 import { DirectionFormPage } from './direction-form.page';
 import { useDialog } from './transit-dialog';
-import { AdminTransitRoute, RECORD_STATUS, RECORD_STATUSES, RecordStatus } from './transit.models';
+import { AdminTransitRoute, RECORD_STATUS } from './transit.models';
 import { TransitService } from './transit.service';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
@@ -49,7 +47,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error' | 'denied';
 /** ROUTE-02: route metadata and its directions, composed from the Admin route list (no detail GET). */
 @Component({
   selector: 'app-route-detail-page',
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatTableModule, PageHeader, PageState, RouterLink, StatusBadge, FormsModule, MatInputModule, MatFormFieldModule, MatSortModule, MatPaginatorModule, MatSelectModule, TableFrame, TableEmpty, FilterPanel, OperatingPlanCard],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatTableModule, PageHeader, PageState, RouterLink, StatusBadge, FormsModule, MatInputModule, MatFormFieldModule, MatSortModule, MatPaginatorModule, TableFrame, TableEmpty, OperatingPlanCard],
   providers: [OperatingPlanWorkspace],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './route-detail.page.html',
@@ -66,7 +64,7 @@ export class RouteDetailPage {
   protected readonly plans = inject(OperatingPlanWorkspace);
 
   protected readonly statusOf = (s: { status: keyof typeof RECORD_STATUS }) => RECORD_STATUS[s.status];
-  protected readonly directionColumns = ['directionLabel', 'endpoints', 'points', 'status', 'actions'];
+  protected readonly directionColumns = ['directionLabel', 'endpoints', 'points', 'actions'];
   protected readonly state = signal<LoadState>('loading');
   protected readonly problem = signal<ApiProblem | null>(null);
   protected readonly route = signal<AdminTransitRoute | null>(null);
@@ -76,14 +74,9 @@ export class RouteDetailPage {
     { label: this.route()?.routeCode ?? 'Route' },
   ]);
   protected readonly configuredCount = computed(() => this.plans.selected()?.directions.filter(d => d.status === 'ACTIVE').length ?? 0);
-  protected readonly invalidOverlapIds = computed(() => invalidOverlapDirectionIds(this.plans.selected()));
   protected readonly pointCount = (d: PlanDirection) => d.geometry?.coordinates?.length ?? 0;
   protected readonly search = signal('');
-  protected readonly status = signal<RecordStatus | ''>('');
-  protected readonly statuses = RECORD_STATUSES;
-  protected readonly statusMeta = RECORD_STATUS;
-  protected readonly activeStatus = computed(() => { const status = this.status(); return status ? [`Status: ${this.statusMeta[status].label}`] : []; });
-  protected readonly hasFilters = computed(() => !!(this.search().trim() || this.status()));
+  protected readonly hasFilters = computed(() => !!this.search().trim());
   protected readonly directionData = new MatTableDataSource<PlanDirection>([]);
   private readonly sort = viewChild(MatSort);
   private readonly paginator = viewChild(MatPaginator);
@@ -93,11 +86,11 @@ export class RouteDetailPage {
       : column === 'endpoints' ? `${d.originName} ${d.destinationName}`.toLowerCase()
       : String(d[column as keyof PlanDirection] ?? '').toLowerCase();
     effect(() => {
-      this.directionData.data = (this.plans.selected()?.directions ?? []).filter(d => !this.status() || d.status === this.status());
+      this.directionData.data = this.plans.selected()?.directions ?? [];
       this.directionData.filter = this.search().trim().toLowerCase();
       this.directionData.paginator?.firstPage();
     });
-    this.directionData.filterPredicate = (d, term) => `${d.directionLabel} ${d.originName} ${d.destinationName} ${d.status}`.toLowerCase().includes(term);
+    this.directionData.filterPredicate = (d, term) => `${d.directionLabel} ${d.originName} ${d.destinationName}`.toLowerCase().includes(term);
     effect(() => {
       const routeId = this.routeId(), preferred = this.planId();
       untracked(() => this.load(false, routeId, preferred));
