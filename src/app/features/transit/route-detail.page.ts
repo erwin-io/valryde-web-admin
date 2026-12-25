@@ -19,7 +19,7 @@ import { OperatingPlanCard } from './operating-plan-card';
 import { OperatingPlanPreviewDialog, OperatingPlanPreviewData } from './operating-plan-preview-dialog';
 import { OperatingPlanWorkspace } from './operating-plan.workspace';
 import { samePositions } from './geometry-editor.utils';
-import { PlanDirection } from './operating-plan.models';
+import { invalidOverlapDirectionIds, PlanDirection } from './operating-plan.models';
 import { MatDialog } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -76,6 +76,7 @@ export class RouteDetailPage {
     { label: this.route()?.routeCode ?? 'Route' },
   ]);
   protected readonly configuredCount = computed(() => this.plans.selected()?.directions.filter(d => d.status === 'ACTIVE').length ?? 0);
+  protected readonly invalidOverlapIds = computed(() => invalidOverlapDirectionIds(this.plans.selected()));
   protected readonly pointCount = (d: PlanDirection) => d.geometry?.coordinates?.length ?? 0;
   protected readonly search = signal('');
   protected readonly status = signal<RecordStatus | ''>('');

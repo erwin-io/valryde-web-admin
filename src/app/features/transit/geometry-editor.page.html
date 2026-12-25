@@ -126,6 +126,9 @@
           @if (importProblem()) { <p class="field-error" role="alert">{{ importProblem() }}</p> }
           </details>
 
+          @if (invalidSavedOverlap()) {
+            <div class="inline-alert" role="alert">The saved direction has an invalid same-direction overlap in this operating plan. Edit the line or remove the duplicate before submitting the plan.</div>
+          }
           @if (!validation().valid) {
             <div class="validation" role="alert">
               <strong>Fix the route line before saving:</strong>

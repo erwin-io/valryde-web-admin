@@ -62,7 +62,7 @@
           }
         </div>
         @if (plan.lastReconcileError) { <p class="validation" role="alert">Scheduled transition requires attention: {{ plan.lastReconcileError }}</p> }
-        @if (plan.validation.errors.length && plan.status === 'DRAFT') {
+        @if (plan.validation.errors.length && (plan.status === 'DRAFT' || plan.status === 'IN_REVIEW')) {
           <ul class="validation" aria-label="Review requirements">
             @for (error of plan.validation.errors; track $index) { <li>{{ error }}</li> }
           </ul>
@@ -83,7 +83,7 @@
             <button mat-flat-button type="button" (click)="action('submit')"
               [disabled]="!plan.validation.canSubmit || workspace.saving() || dialogOpen()">Submit for review</button>
           } @else if (plan.status === 'IN_REVIEW') {
-            <button mat-flat-button type="button" (click)="action('approve')" [disabled]="workspace.saving() || dialogOpen()">Approve plan</button>
+            <button mat-flat-button type="button" (click)="action('approve')" [disabled]="!plan.validation.canSubmit || workspace.saving() || dialogOpen()">Approve plan</button>
           } @else if (plan.status === 'APPROVED') {
             @if (['SCHEDULED', 'APPLIED', 'OVERDUE'].includes(plan.scheduleStatus)) {
               <button mat-stroked-button type="button" (click)="action('cancel-schedule')" [disabled]="workspace.saving() || dialogOpen()">Cancel schedule</button>

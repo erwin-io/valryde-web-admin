@@ -160,6 +160,29 @@ describe('transit route pages', () => {
       expect(el.querySelector(`a[href="/transit/routes/${transitRoute().id}/plans/${PLAN_ID}/directions/new"]`)).not.toBeNull();
     });
 
+    it('marks conflicting draft rows invalid and disables submission while keeping map editing available', async () => {
+      const f = detail(r10.id);
+      await flush(f, { routes: [r10] });
+      const directions = [
+        planDirection(direction(), {status:'DRAFT',directionLabel:'Full'}),
+        planDirection(direction({id:'short'}), {status:'DRAFT',directionLabel:'Short'}),
+        planDirection(direction({id:'reverse'}), {status:'ACTIVE',directionLabel:'Reverse'}),
+      ];
+      const overrides = { routeId:r10.id, directions, validation: {
+        canSubmit:false, requiredDirectionCount:2, errors:['Short duplicates the start of the same directed path with Full.'],
+        matches:[{disposition:'error' as const,samePlan:true,candidateDirectionId:directions[0].id,matchedDirectionId:directions[1].id}],
+      }};
+      const url = `${LIST}/${r10.id}/plans`;
+      http.expectOne(url).flush(planCatalogue(overrides)); await f.whenStable();
+      http.expectOne(`${url}/${PLAN_ID}`).flush(planResponse(overrides)); await f.whenStable();
+      expect(rows(f).filter(row=>row.includes('Invalid overlap'))).toHaveLength(2);
+      expect(rows(f).find(row=>row.includes('Reverse'))).not.toContain('Invalid overlap');
+      expect(text(f)).toContain('Short duplicates the start');
+      const el=f.nativeElement as HTMLElement;
+      expect(Array.from(el.querySelectorAll('button')).find(b=>b.textContent?.includes('Submit for review'))?.disabled).toBe(true);
+      expect(el.querySelector(`a[href="/transit/routes/${r10.id}/plans/${PLAN_ID}/directions/${directions[1].id}/geometry"]`)).not.toBeNull();
+    });
+
     it('explains a route without directions or description', async () => {
       const f = detail('r11');
       await flushDetail(f, { routes: [r11, transitRoute({ id: 'r11x', description: null })] });

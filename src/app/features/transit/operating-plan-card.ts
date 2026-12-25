@@ -69,7 +69,7 @@ export class OperatingPlanCard {
   protected action(action: PlanAction): void {
     const plan = this.workspace.selected();
     if (!plan || this.workspace.saving() || this.dialogOpen()) return;
-    if (action === 'submit' && !plan.validation.canSubmit) return;
+    if ((action === 'submit' || action === 'approve') && !plan.validation.canSubmit) return;
     if (action === 'schedule') {
       this.dialogOpen.set(true);
       this.dialog.open<OperatingPlanScheduleDialog, { name: string; effectiveStart: string | null; effectiveEnd: string | null }, PlanScheduleValue>(
