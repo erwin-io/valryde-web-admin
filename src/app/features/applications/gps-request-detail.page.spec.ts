@@ -170,8 +170,13 @@ describe('GpsRequestDetailPage', () => {
         expect(field.querySelector('.mat-mdc-form-field-subscript-dynamic-size')).not.toBeNull();
         expect(field.querySelector('mat-hint')).not.toBeNull();
       }
+      const imei = form.querySelector<HTMLInputElement>('input[formcontrolname="imei"]')!;
+      expect(imei.required).toBe(false);
+      expect(form.querySelector<HTMLInputElement>('input[formcontrolname="serialNumber"]')!.required).toBe(true);
+      expect(form.querySelector<HTMLInputElement>('input[formcontrolname="traccarUniqueId"]')!.required).toBe(true);
       await submitForm('mapping-title');
-      expect(text()).toContain('Enter 14 to 17 digits.');
+      expect(text()).not.toContain('Enter 14 to 17 digits.');
+      expect(text()).toContain('Optional; 14–17 digits if available.');
       expect(text()).toContain('Enter a serial number of up to 128 characters.');
       expect(text()).toContain('Enter an identifier of up to 128 characters.');
       expect(dialogOpen).not.toHaveBeenCalled();
@@ -184,6 +189,25 @@ describe('GpsRequestDetailPage', () => {
       await submitForm('mapping-title');
       expect(text()).toContain('Enter 14 to 17 digits.');
       expect(dialogOpen).not.toHaveBeenCalled();
+    });
+
+    it.each(['', '   '])('maps with unavailable IMEI %j, omits it from the request, and shows the null saved IMEI', async (imei) => {
+      await open({ status: 'SCHEDULED' });
+      page().mappingForm.setValue({ imei, serialNumber: ' VAL-TEST-0001 ', traccarUniqueId: ' fixture-id ' });
+      await submitForm('mapping-title');
+      expect(dialogOpen.mock.calls[0][1].data.message).toContain('IMEI not provided');
+      expect(dialogOpen.mock.calls[0][1].data.message).toContain('fixture-id');
+      const req = http.expectOne({ method: 'POST', url: BASE + '/device-mapping' });
+      expect(req.request.body).toEqual({ serialNumber: 'VAL-TEST-0001', traccarUniqueId: 'fixture-id' });
+      const unavailable = { ...savedMapping, imei: null, traccarUniqueId: 'fixture-id' };
+      req.flush({ mapping: unavailable }, { status: 201, statusText: 'Created' });
+      await fixture.whenStable();
+      flushLoad({ status: 'SCHEDULED' }, unavailable);
+      await fixture.whenStable();
+      expect(text()).toContain('Device mapped');
+      expect(text()).toContain('Not provided');
+      expect(text()).toContain('fixture-id');
+      expect(el().querySelector('section[aria-labelledby="mapping-title"]')).toBeNull();
     });
 
     it('maps after confirmation and reconciles the saved mapping through G10', async () => {

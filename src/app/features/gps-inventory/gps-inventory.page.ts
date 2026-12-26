@@ -117,7 +117,7 @@ type MappingView =
               <dl>
                 <dt>VALRYDE device ID</dt><dd>{{ state.entry.gpsDeviceId }}</dd>
                 <dt>Serial number</dt><dd>{{ state.entry.serialNumber }}</dd>
-                <dt>IMEI</dt><dd>{{ state.entry.imei }}</dd>
+                <dt>IMEI</dt><dd>{{ state.entry.imei ?? 'Not provided' }}</dd>
                 <dt>Configured Traccar unique ID</dt><dd>{{ state.entry.traccarUniqueId }}</dd>
                 <dt>Mapped at</dt><dd><time [attr.datetime]="state.entry.mappedAt">{{ state.entry.mappedAt }}</time></dd>
               </dl>

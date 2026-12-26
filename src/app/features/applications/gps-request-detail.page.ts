@@ -134,7 +134,7 @@ export class GpsRequestDetailPage implements OnInit {
     rejectedReason: ['', [Validators.maxLength(2000)]],
   });
   protected readonly mappingForm = this.fb.group({
-    imei: ['', [Validators.required, Validators.pattern(/^[0-9]{14,17}$/)]],
+    imei: ['', Validators.pattern(/^[0-9]{14,17}$/)],
     serialNumber: ['', [Validators.required, Validators.maxLength(128), Validators.pattern(NOT_BLANK)]],
     traccarUniqueId: ['', [Validators.required, Validators.maxLength(128), Validators.pattern(NOT_BLANK)]],
   });
@@ -237,17 +237,19 @@ export class GpsRequestDetailPage implements OnInit {
   protected submitMapping(): void {
     const r = this.request();
     if (!r || this.state() !== 'ready' || !this.canMap() || this.saving()) return;
+    const imei = this.mappingForm.controls.imei.value.trim();
+    this.mappingForm.controls.imei.setValue(imei);
     if (this.mappingForm.invalid) {
       this.mappingForm.markAllAsTouched();
       return;
     }
     const v = this.mappingForm.getRawValue();
-    const input = { imei: v.imei, serialNumber: v.serialNumber.trim(), traccarUniqueId: v.traccarUniqueId.trim() };
+    const input = { ...(imei ? { imei } : {}), serialNumber: v.serialNumber.trim(), traccarUniqueId: v.traccarUniqueId.trim() };
     this.run(
       'mapping',
       {
         title: 'Map this device?',
-        message: `Device IMEI ${input.imei} (serial ${input.serialNumber}) will be mapped to ${this.plate()}. The API has no operation to change or remove a mapping.`,
+        message: `Device with serial ${input.serialNumber} and Traccar unique ID ${input.traccarUniqueId}${imei ? ` (IMEI ${imei})` : ' (IMEI not provided)'} will be mapped to ${this.plate()}. The API has no operation to change or remove a mapping.`,
         confirmLabel: 'Map device',
       },
       () => this.applications.mapDevice(r.id, input),

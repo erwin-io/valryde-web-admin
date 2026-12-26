@@ -46,6 +46,21 @@ describe('GPS inventory', () => {
     http.expectNone(r => r.method !== 'GET');
   });
 
+  it('displays an existing saved mapping with no reported IMEI without inventing a value', async () => {
+    http.expectOne(gps).flush({ requests: [first] });
+    http.expectOne(vehicles).flush(snapshot([]));
+    await fixture.whenStable();
+    view();
+    http.expectOne(map('r1')).flush({ mapping: { id: 'm1', gpsSetupRequestId: 'r1', jeepneyId: 'j1',
+      gpsDeviceId: 'd1', imei: null, serialNumber: 'TEST-S1', traccarUniqueId: 'fixture', mappedAt: '2026-12-21T00:00:00Z' } });
+    await fixture.whenStable();
+    const mapping = root().querySelector('section[aria-labelledby="mapping-title"]')!;
+    expect(mapping.textContent).toContain('IMEINot provided');
+    expect(mapping.textContent).toContain('TEST-S1');
+    expect(mapping.textContent).toContain('fixture');
+    http.expectNone(r => r.method !== 'GET');
+  });
+
   it('shows provider status unavailable on a failed snapshot, preserving the mapping workflow link', async () => {
     http.expectOne(gps).flush({ requests: [first] });
     http.expectOne(vehicles).flush({ error: { code: 'FORBIDDEN', message: 'Denied' } }, { status: 403, statusText: 'Forbidden' });

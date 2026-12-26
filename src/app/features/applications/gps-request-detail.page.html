@@ -133,7 +133,7 @@
           <h2 id="mapped-title">Device mapped</h2>
           <dl>
             <dt>IMEI</dt>
-            <dd><code>{{ m.imei }}</code></dd>
+            <dd>@if (m.imei) { <code>{{ m.imei }}</code> } @else { <span class="unavailable">Not provided</span> }</dd>
             <dt>Serial number</dt>
             <dd><code>{{ m.serialNumber }}</code></dd>
             <dt>Traccar unique ID</dt>
@@ -167,7 +167,7 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
               <mat-label>IMEI</mat-label>
               <input matInput formControlName="imei" inputmode="numeric" maxlength="17" autocomplete="off" />
-              <mat-hint>14 to 17 digits.</mat-hint>
+              <mat-hint>Optional; 14–17 digits if available.</mat-hint>
               @if (mappingForm.controls.imei.invalid) {
                 <mat-error>Enter 14 to 17 digits.</mat-error>
               }
