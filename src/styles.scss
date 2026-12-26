@@ -2,22 +2,22 @@
 
 // Valryde Admin tokens (docs/ui-ux/DESIGN_SYSTEM.md). Light theme only for the MVP.
 :root {
-  --vr-brand: #0054e9; // Owner-provided blue identity; operational theme remains unchanged.
-  --vr-primary: #006b67;
-  --vr-primary-dark: #004d4a;
+  --vr-primary: #0054e9;
+  --vr-brand: var(--vr-primary);
+  --vr-primary-dark: #004acd;
   --vr-accent: #c47a00;
   --vr-surface: #ffffff;
-  --vr-surface-muted: #f6f7f8;
-  --vr-text: #1b1f23;
-  --vr-text-secondary: #5e6872;
-  --vr-border: #d9dee3;
+  --vr-surface-muted: #f1f5f9;
+  --vr-text: #0f172a;
+  --vr-text-secondary: #475569;
+  --vr-border: #cbd5e1;
   --vr-error: #b3261e;
   --vr-error-bg: #fcebea;
   --vr-success: #2e7d32;
   --vr-success-bg: #e8f3e9;
   --vr-warning: #8a5600;
   --vr-warning-bg: #fdf3e1;
-  --vr-info-bg: #e5f1f0;
+  --vr-info-bg: #e4edff;
   --vr-neutral-bg: #eef0f2;
 }
 
@@ -26,7 +26,7 @@ html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$cyan-palette,
+        primary: mat.$blue-palette,
         tertiary: mat.$orange-palette,
       ),
       typography: (
@@ -38,13 +38,35 @@ html {
   );
   @include mat.theme-overrides(
     (
-      primary: #006b67,
+      primary: var(--vr-primary),
       on-primary: #ffffff,
-      error: #b3261e,
-      surface: #ffffff,
-      on-surface: #1b1f23,
-      on-surface-variant: #5e6872,
-      outline-variant: #d9dee3,
+      primary-container: var(--vr-info-bg),
+      on-primary-container: var(--vr-primary-dark),
+      inverse-primary: #82afff,
+      primary-fixed: var(--vr-info-bg),
+      primary-fixed-dim: #b5ccff,
+      on-primary-fixed: #001944,
+      on-primary-fixed-variant: #00377f,
+      secondary: var(--vr-text-secondary),
+      on-secondary: #ffffff,
+      secondary-container: var(--vr-info-bg),
+      on-secondary-container: var(--vr-primary-dark),
+      error: var(--vr-error),
+      surface: var(--vr-surface),
+      on-surface: var(--vr-text),
+      on-surface-variant: var(--vr-text-secondary),
+      surface-bright: var(--vr-surface),
+      surface-dim: #e2e8f0,
+      surface-container-lowest: var(--vr-surface),
+      surface-container-low: #f8fafc,
+      surface-container: var(--vr-surface-muted),
+      surface-container-high: #e8edf3,
+      surface-container-highest: #e2e8f0,
+      surface-tint: var(--vr-primary),
+      outline: #64748b,
+      outline-variant: var(--vr-border),
+      inverse-surface: #1e293b,
+      inverse-on-surface: #f8fafc,
     )
   );
 }

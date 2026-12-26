@@ -89,11 +89,11 @@ export class GeofenceMap implements AfterViewInit, OnDestroy {
         if (this.map !== map) return;
         map.addSource(SOURCE, { type: 'geojson', data: geofenceFeatures(this.points(), this.shape()) });
         map.addLayer({ id: 'geofence-fill', type: 'fill', source: SOURCE,
-          filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#006b67', 'fill-opacity': 0.18 } });
+          filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0054e9', 'fill-opacity': 0.18 } });
         map.addLayer({ id: 'geofence-outline', type: 'line', source: SOURCE,
-          filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#006b67', 'line-width': 3 } });
+          filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#0054e9', 'line-width': 3 } });
         map.addLayer({ id: 'geofence-vertices', type: 'circle', source: SOURCE,
-          filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': '#006b67', 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+          filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': '#0054e9', 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
         this.ready.set(true);
         this.fit();
       });

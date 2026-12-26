@@ -760,7 +760,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
     const official = asLineString(this.direction()?.geometry.coordinates ?? []);
     const draft = asLineString(this.canonicalPositions());
     this.setLine('official-line', official, '#59636d', 6, 0.45);
-    this.setLine('draft-line', draft, this.route()?.routeColorHex ?? '#006b67', 4, 0.95);
+    this.setLine('draft-line', draft, this.route()?.routeColorHex ?? '#0054e9', 4, 0.95);
     this.renderMarkers();
     if (fit && this.positions().length) {
       const bounds = new LngLatBounds();
@@ -819,7 +819,7 @@ export class GeometryEditorPage implements OnDestroy, HasUnsavedChanges {
         const point = marker.getLngLat().wrap();
         const next=movePosition(this.positions(), index, [point.lng, point.lat]);
         const draft = asLineString(manualShape(this.positions(),this.roadShape(),next)?.geometry??next);
-        this.setLine('draft-line', draft, this.route()?.routeColorHex ?? '#006b67', 4, 0.95);
+        this.setLine('draft-line', draft, this.route()?.routeColorHex ?? '#0054e9', 4, 0.95);
       });
       marker.on('dragend', () => {
         const point = marker.getLngLat().wrap();

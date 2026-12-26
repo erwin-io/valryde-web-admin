@@ -80,7 +80,7 @@ export class PlacePickerDialog implements AfterViewInit, OnDestroy {
     if (name) this.label.setValue(name);
     else if (!this.label.value.trim() || this.label.value === oldCoordinateLabel) this.label.setValue(this.coordinateLabel(point));
     if (this.map) {
-      if (!this.marker) this.marker = new maplibre.Marker({color:'#006b67'}).setLngLat(point).addTo(this.map);
+      if (!this.marker) this.marker = new maplibre.Marker({color:'#0054e9'}).setLngLat(point).addTo(this.map);
       else this.marker.setLngLat(point);
     }
   }

@@ -8,6 +8,6 @@
 .description { margin: 0 0 12px; color: var(--vr-text-secondary); font-size: 14px; line-height: 1.5; }
 .email .description { margin: 0; }
 .verified, .loading { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.verified mat-icon { color: var(--vr-primary); font-size: 18px; width: 18px; height: 18px; }
-.success { margin: 0; color: var(--vr-primary); }
+.verified mat-icon { color: var(--vr-success); font-size: 18px; width: 18px; height: 18px; }
+.success { margin: 0; color: var(--vr-success); }
 .back { justify-self: start; }

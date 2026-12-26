@@ -1,5 +1,12 @@
 # VALRYDE — Agent E Status
 
+## 2026-12-26 — Mobile-blue theme and transparent favicon
+
+- Owner requested a transparent, maximally fitted PNG favicon and Web Admin color parity with the mobile apps after the branding release. Replaced the old white ICO with a 64×64 transparent PNG derived from the owner's existing transparent pin artwork; the pin fills the height without stretching.
+- Primary `#0054E9`, strong `#004ACD`, slate neutrals and accessible Material primary/selected/focus/container tokens now match the mobile light design. Static map picker/geofence/draft fallback accents use blue; persisted transit/vehicle colors, comparison palettes and red/amber/green semantics are unchanged. No menu, layout, dependency, API, schema, or mobile changes.
+- Independent theme audit and in-memory Sass token compilation passed. Integrated cloud lint, strict types, 392 tests / 53 suites, production build and 320/390/768/1440 Chromium fixture checks on sign-in/access-denied/toolbar succeeded; computed primary/button blue, PNG favicon and viewport/toolbar sizing verified. Existing dashboard style budget warning unchanged; external fonts blocked only in fixture.
+
+
 ## 2026-12-26 — Owner-provided Web Admin branding
 
 - Applied the clean owner-supplied blue jeepney-pin mark (from `logo.jpeg`) to the sign-in page, access-denied page, application toolbar, and favicon. Optimized size-only WebP and ICO derivatives are served from `public`; accessible text and dashboard link remain. The textured-background and stacked wordmark originals are preserved as source references outside the app.

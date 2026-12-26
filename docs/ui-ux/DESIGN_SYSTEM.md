@@ -5,7 +5,7 @@
 Valryde Admin is an operational enterprise application. Interfaces favor clarity, density, predictable placement, and explicit state over decoration.
 
 - One primary purpose per page.
-- White and neutral surfaces with restrained Valryde teal accents.
+- White and neutral surfaces with restrained Valryde blue accents.
 - Standard Angular Material behavior and accessibility semantics.
 - Data and actions appear only when supported by an approved contract and the current user's permissions.
 - Color reinforces labels and icons but never carries meaning alone.
@@ -14,14 +14,16 @@ Valryde Admin is an operational enterprise application. Interfaces favor clarity
 
 | Token | Use |
 |---|---|
-| Primary | Valryde teal `#006B67`; primary actions and active navigation |
-| Primary dark | `#004D4A`; emphasis and high-contrast states |
+| Primary | Valryde blue `#0054E9`; primary actions and active navigation |
+| Primary dark | `#004ACD`; emphasis and high-contrast states |
 | Accent | Amber `#C47A00`; attention that is not an error |
-| Surface | White `#FFFFFF` and neutral `#F6F7F8` |
-| Text | `#1B1F23`; secondary text `#5E6872` |
-| Border | `#D9DEE3` |
+| Surface | White `#FFFFFF` and neutral `#F1F5F9` |
+| Text | `#0F172A`; secondary text `#475569` |
+| Border | `#CBD5E1` |
 | Error | Material red `#B3261E` |
 | Success | `#2E7D32` |
+
+Route and vehicle colors, direction-comparison palettes, and semantic status colors remain domain data or meaning, not brand tokens. Blue is the UI primary shared with the mobile apps.
 
 Use Material typography with a 16 px body baseline, 44 px minimum pointer targets, an 8 px spacing grid, modest 4–12 px radii, and low-elevation shadows only where hierarchy requires them. Do not use gradients or glass effects.
 
