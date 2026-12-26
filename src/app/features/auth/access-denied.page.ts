@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { firstValueFrom, from } from 'rxjs';
 
@@ -12,13 +11,13 @@ import { MutationProgress } from '../../shared/ui/mutation-progress';
 /** Shown when a signed-in session lacks the ADMIN role. Reveals nothing about protected data. */
 @Component({
   selector: 'app-access-denied-page',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="auth-layout">
       <section class="auth-panel" aria-labelledby="denied-title" aria-describedby="denied-description">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true"><mat-icon>directions_bus</mat-icon></div>
+          <img class="brand-mark" src="branding/valryde-mark.webp" width="40" height="40" alt="" />
           <strong>Valryde <span>Admin</span></strong>
         </div>
         <h1 id="denied-title">Access denied</h1>

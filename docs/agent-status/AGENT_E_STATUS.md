@@ -1,5 +1,13 @@
 # VALRYDE — Agent E Status
 
+## 2026-12-26 — Owner-provided Web Admin branding
+
+- Applied the clean owner-supplied blue jeepney-pin mark (from `logo.jpeg`) to the sign-in page, access-denied page, application toolbar, and favicon. Optimized size-only WebP and ICO derivatives are served from `public`; accessible text and dashboard link remain. The textured-background and stacked wordmark originals are preserved as source references outside the app.
+- Scope: visual refinement of #56 and the shared Admin shell only; operational navigation, theme controls, API, roles, database, dependencies, and both mobile apps unchanged.
+- Cloud verification: lint, strict application/spec TypeScript, 392/392 tests (53 suites), production build (existing dashboard style budget warning only), and Chromium rendered sign-in/access-denied/toolbar/favicons at 320/390/768/1440 px using isolated fixtures. No page errors or horizontal viewport/toolbar overflow; external font requests intentionally blocked in fixture.
+- Release: exact latest main source tree, main-only fast-forward publication and Vercel verification; owner PC sync follows publication.
+
+
 ## Current snapshot
 
 - Updated at (ISO 8601, Asia/Manila): 2026-10-23 09:30 +08:00

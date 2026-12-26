@@ -51,6 +51,15 @@ describe('AppShell navigation', () => {
     harness.detectChanges();
   }
 
+  it('renders the owner brand mark without changing the dashboard link', async () => {
+    const harness = await RouterTestingHarness.create('/tracking');
+    const brand = harness.routeNativeElement!.querySelector('a.brand')!;
+    expect(brand.getAttribute('href')).toBe('/dashboard');
+    expect(brand.querySelector('img')?.getAttribute('src')).toBe('branding/valryde-mark.webp');
+    expect(brand.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(brand.textContent?.replace(/\s+/g, ' ').trim()).toBe('Valryde Admin');
+  });
+
   it('confirms sign out with Yes or Cancel and stays signed in on cancel', async () => {
     open.mockReturnValue({ afterClosed: () => of(false) });
     const harness = await RouterTestingHarness.create('/tracking');

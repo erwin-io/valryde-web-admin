@@ -22,6 +22,9 @@ describe('AccessDeniedPage', () => {
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('h1')?.textContent).toContain('Access denied');
+    expect(page.querySelector('.brand img')?.getAttribute('src')).toBe('branding/valryde-mark.webp');
+    expect(page.querySelector('.brand img')?.getAttribute('alt')).toBe('');
+    expect(page.querySelector('.brand')?.textContent).toContain('Valryde Admin');
     expect(page.querySelector('#denied-description')?.textContent).toContain('Administrator accounts only');
     const button = page.querySelector<HTMLButtonElement>('.primary-action')!;
     return { fixture, logout, navigate, open, progress, button };

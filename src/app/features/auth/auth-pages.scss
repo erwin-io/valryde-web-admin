@@ -35,7 +35,7 @@
   margin: 0 0 20px;
 
   strong {
-    color: var(--vr-text);
+    color: var(--vr-brand);
     font-size: 16px;
     font-weight: 600;
   }
@@ -48,13 +48,10 @@
 
 .brand-mark {
   flex: none;
-  display: grid;
-  place-items: center;
+  display: block;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  background: var(--vr-info-bg);
-  color: var(--vr-primary);
+  object-fit: contain;
 }
 
 h1 {

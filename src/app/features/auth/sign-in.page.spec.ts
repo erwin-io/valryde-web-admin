@@ -39,6 +39,16 @@ describe('SignInPage', () => {
     await fixture.whenStable();
   }
 
+  it('renders the shared brand mark beside accessible brand text', async () => {
+    setup();
+    await fixture.whenStable();
+    const brand = el().querySelector('.brand')!;
+    const image = brand.querySelector('img')!;
+    expect(image.getAttribute('src')).toBe('branding/valryde-mark.webp');
+    expect(image.getAttribute('alt')).toBe('');
+    expect(brand.textContent).toContain('Valryde Admin');
+  });
+
   it('does not call the API for empty fields', async () => {
     setup();
     await fill(' ', '');

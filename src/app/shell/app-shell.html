@@ -11,7 +11,10 @@
   >
     <mat-icon>menu</mat-icon>
   </button>
-  <a class="brand" routerLink="/dashboard">Valryde <span>Admin</span></a>
+  <a class="brand" routerLink="/dashboard">
+    <img class="brand-mark" src="branding/valryde-mark.webp" width="36" height="36" alt="" />
+    <span class="brand-name">Valryde <span>Admin</span></span>
+  </a>
   @if (currentItem(); as item) {
     <nav class="toolbar-location" aria-label="Current section">
       @if (currentGroup(); as group) {

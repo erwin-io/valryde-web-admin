@@ -36,15 +36,23 @@
 }
 
 .brand {
-  color: var(--mat-sys-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--vr-brand);
   font-weight: 600;
   font-size: 20px;
   text-decoration: none;
   flex-shrink: 0;
+  white-space: nowrap;
 
-  span {
-    color: var(--vr-text-secondary);
-    font-weight: 400;
+  .brand-mark { display: block; flex: none; width: 36px; height: 36px; object-fit: contain; }
+  .brand-name > span { color: var(--vr-text-secondary); font-weight: 400; }
+
+  @media (max-width: 359.98px) {
+    gap: 3px;
+    font-size: 17px;
+    .brand-mark { width: 32px; height: 32px; }
   }
 }
 
