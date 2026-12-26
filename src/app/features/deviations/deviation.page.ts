@@ -40,10 +40,10 @@ export class DeviationPage {
   private readonly rows = signal<DeviationVehicle[]>([]);
   private readonly clock = signal(Date.now());
   private readonly snapshotAt = signal(0);
-  private readonly scope = signal({ operatorId: '', directionId: '' });
+  private readonly scope = signal({ operatorId: '', routeId: '', directionId: '' });
   private readonly historyQuery = signal<EventQuery>({
     ...eventRange(localDateTime(new Date(Date.now() - 86400000)), localDateTime(new Date(Date.now() + 60_000)))!,
-    operatorId: '', directionId: '', jeepneyId: '', offset: 0,
+    operatorId: '', routeId: '', directionId: '', jeepneyId: '', offset: 0,
   });
   protected readonly liveState = signal<State>('loading');
   protected readonly eventState = signal<State>('loading');
@@ -52,6 +52,7 @@ export class DeviationPage {
   protected readonly offset = computed(() => this.historyQuery().offset);
   protected readonly error = signal('');
   protected readonly operator = signal('');
+  protected readonly route = signal('');
   protected readonly direction = signal('');
   protected readonly jeepney = signal('');
   protected readonly plate = signal('');
@@ -65,29 +66,32 @@ export class DeviationPage {
     isCurrent(row, this.snapshotAt(), this.clock()) && row.routeCompliance === 'ON_ROUTE').length);
   private readonly lookup = inject(TrackingOptions);
   private readonly namedOperators = signal<TrackingOption[]>([]);
+  private readonly namedRoutes = signal<TrackingOption[]>([]);
   private readonly namedDirections = signal<TrackingOption[]>([]);
   private readonly namedJeepneys = signal<TrackingOption[]>([]);
   protected readonly operators = computed(() => mergeOptions(this.namedOperators(), [...this.rows().map(row => row.operatorId), this.operator()]));
+  protected readonly routes = computed(() => mergeOptions(this.namedRoutes(), [...this.rows().map(row => row.routeId), ...this.events().map(event => event.routeId), this.route()]));
   protected readonly directions = computed(() => mergeOptions(this.namedDirections(), [...this.rows().map(row => row.directionId), this.direction()]));
   protected readonly jeepneys = computed(() => mergeOptions([...this.namedJeepneys(), ...this.rows().map(row => ({
     id: row.jeepneyId, label: row.plateNo,
   }))], [this.jeepney()]));
   protected readonly label = trackingLabel;
-  protected readonly currentColumns = ['plate', 'direction', 'distance', 'fix'];
-  protected readonly historyColumns = ['time', 'vehicle', 'direction', 'event', 'distance', 'corridor'];
+  protected readonly currentColumns = ['plate', 'route', 'direction', 'distance', 'fix'];
+  protected readonly historyColumns = ['time', 'vehicle', 'route', 'direction', 'event', 'distance', 'corridor'];
   protected readonly pageSize = signal(25);
   private readonly currentPage = signal(0);
   protected readonly currentPageIndex = computed(() => Math.min(this.currentPage(), Math.max(0, Math.ceil(this.currentRows().length / this.pageSize()) - 1)));
   protected readonly currentPageRows = computed(() => this.currentRows().slice(this.currentPageIndex() * this.pageSize(), (this.currentPageIndex() + 1) * this.pageSize()));
   protected readonly activeFilters = computed(() => [
     this.operator() && 'Operator: ' + trackingLabel(this.operators(), this.operator()),
+    this.route() && 'Route: ' + trackingLabel(this.routes(), this.route()),
     this.direction() && 'Direction: ' + trackingLabel(this.directions(), this.direction()),
     this.jeepney() && 'Vehicle: ' + trackingLabel(this.jeepneys(), this.jeepney()),
   ].filter(Boolean));
-  protected readonly currentFiltered = computed(() => !!(this.scope().operatorId || this.scope().directionId || this.plate().trim()));
+  protected readonly currentFiltered = computed(() => !!(this.scope().operatorId || this.scope().routeId || this.scope().directionId || this.plate().trim()));
   protected currentPageChange(event: PageEvent) { this.pageSize.set(event.pageSize); this.currentPage.set(event.pageIndex); }
   protected search(value: string) { this.plate.set(value); this.currentPage.set(0); }
-  protected resetFilters() { this.operator.set(''); this.direction.set(''); this.jeepney.set(''); this.apply(); }
+  protected resetFilters() { this.operator.set(''); this.route.set(''); this.direction.set(''); this.jeepney.set(''); this.apply(); }
   private readonly filteredRows = computed(() => this.rows().filter(row => row.plateNo.toLowerCase().includes(this.plate().trim().toLowerCase())));
   private readonly refreshHistory = signal(0);
   private readonly denied = signal(false);
@@ -95,12 +99,12 @@ export class DeviationPage {
   constructor() {
     effect(onCleanup => {
       const token = this.auth.token();
-      this.namedOperators.set([]); this.namedDirections.set([]); this.namedJeepneys.set([]);
+      this.namedOperators.set([]); this.namedRoutes.set([]); this.namedDirections.set([]); this.namedJeepneys.set([]);
       if (!token) return;
       const operator = this.lookup.operators().subscribe(options => this.namedOperators.set(options));
-      const direction = this.lookup.directions().subscribe(options => this.namedDirections.set(options));
+      const network = this.lookup.network().subscribe(options => { this.namedRoutes.set(options.routes); this.namedDirections.set(options.directions); });
       const jeepney = this.lookup.jeepneys().subscribe(options => this.namedJeepneys.set(options));
-      onCleanup(() => { operator.unsubscribe(); direction.unsubscribe(); jeepney.unsubscribe(); });
+      onCleanup(() => { operator.unsubscribe(); network.unsubscribe(); jeepney.unsubscribe(); });
     });
     const realtime = new TrackingRealtime({
       apiBase: this.api, pageUrl: window.location.href, token: () => this.auth.token(),
@@ -109,7 +113,7 @@ export class DeviationPage {
         const scope = this.scope();
         if (!token || abort.aborted || this.denied()) return;
         try {
-          const result = await firstValueFrom(this.service.vehicles(scope.operatorId, scope.directionId)
+          const result = await firstValueFrom(this.service.vehicles(scope.operatorId, scope.routeId, scope.directionId)
             .pipe(timeout(12000), takeUntil(fromEvent(abort, 'abort'))));
           if (abort.aborted || token !== this.auth.token() || scope !== this.scope() || this.denied()) return;
           this.rows.set(result.vehicles);
@@ -167,14 +171,14 @@ export class DeviationPage {
 
   protected apply() {
     const range = eventRange(this.from(), this.to());
-    const operatorId = this.operator().trim(), directionId = this.direction().trim(), jeepneyId = this.jeepney().trim();
-    if (!range || ![operatorId, directionId, jeepneyId].every(validId)) {
+    const operatorId = this.operator().trim(), routeId = this.route().trim(), directionId = this.direction().trim(), jeepneyId = this.jeepney().trim();
+    if (!range || ![operatorId, routeId, directionId, jeepneyId].every(validId)) {
       this.error.set('Enter valid optional UUIDs and an ordered date range of at most 30 days.');
       return;
     }
     this.error.set('');
-    this.scope.set({ operatorId, directionId });
-    this.historyQuery.set({ ...range, operatorId, directionId, jeepneyId, offset: 0 });
+    this.scope.set({ operatorId, routeId, directionId });
+    this.historyQuery.set({ ...range, operatorId, routeId, directionId, jeepneyId, offset: 0 });
   }
   protected page(next: number) { this.historyQuery.update(query => ({ ...query, offset: Math.max(0, next) })); }
   protected previous() { this.page(this.offset() - PAGE_SIZE); }

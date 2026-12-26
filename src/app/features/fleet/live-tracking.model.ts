@@ -1,6 +1,6 @@
 export const PH_BOUNDS: [[number, number], [number, number]] = [[116, 4.5], [127, 22]];
 export interface Vehicle {
-  jeepneyId: string; plateNo: string; operatorId: string | null; directionId: string | null;
+  jeepneyId: string; plateNo: string; operatorId: string | null; routeId: string | null; directionId: string | null;
   trackerStatus: 'ONLINE' | 'OFFLINE' | 'UNKNOWN'; locationStatus: 'CURRENT' | 'LAST_KNOWN' | 'NONE';
   availableUntil: string | null;
   position: { latitude: number; longitude: number; fixTime: string } | null;
@@ -17,8 +17,8 @@ export function visiblePosition(row: Vehicle, now: number) {
   return row.locationStatus === 'CURRENT' && row.trackerStatus === 'ONLINE' &&
     expiry > now && fix + 30_000 > now ? p : null;
 }
-export function filterVehicles(rows: Vehicle[], plate: string, operator: string, direction: string, status: string) {
+export function filterVehicles(rows: Vehicle[], plate: string, operator: string, route: string, direction: string, status: string) {
   const query = plate.trim().toLowerCase();
   return rows.filter(v => v.plateNo.toLowerCase().includes(query) && (!operator || v.operatorId === operator) &&
-    (!direction || v.directionId === direction) && (!status || v.trackerStatus === status));
+    (!route || v.routeId === route) && (!direction || v.directionId === direction) && (!status || v.trackerStatus === status));
 }

@@ -13,9 +13,15 @@
           @for (option of operators(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction</mat-label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Assigned route</mat-label>
+        <mat-select [value]="route()" (selectionChange)="route.set($event.value)">
+          <mat-option value="">All routes</mat-option>
+          @for (option of routes(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Observed direction</mat-label>
         <mat-select [value]="direction()" (selectionChange)="direction.set($event.value)">
-          <mat-option value="">All directions</mat-option>
+          <mat-option value="">All observed directions</mat-option>
           @for (option of directions(); track option.id) { <mat-option [value]="option.id">{{ option.label }}</mat-option> }
         </mat-select>
       </mat-form-field>
@@ -56,6 +62,7 @@
   <ul class="vehicles">
     @for (item of vehicles(); track item.row.jeepneyId) {
       <li><strong>{{ item.row.plateNo }}</strong> · {{ item.row.trackerStatus }}
+        <span> · Assigned route: {{ item.row.routeId ? label(routes(), item.row.routeId) : 'No effective route' }} · Observed direction: {{ label(directions(), item.row.directionId) }}</span>
         @if (item.position; as fix) {
           <span>· {{ item.row.locationStatus === 'CURRENT' ? 'Current' : 'Last known (not live)' }}
             · {{ fix.fixTime | date:'medium' }} · {{ fix.latitude }}, {{ fix.longitude }}</span>

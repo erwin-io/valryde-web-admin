@@ -23,10 +23,11 @@ export class TrackingOptions {
       catchError(() => of([] as TrackingOption[])),
     );
   }
-  directions() {
-    return this.transit.listRoutes().pipe(timeout(7000), map(routes => routes.flatMap(route =>
-      route.directions.map(direction => ({ id: direction.id, label: route.routeCode + ' · ' + direction.directionLabel })))),
-      catchError(() => of([] as TrackingOption[])));
+  network() {
+    return this.transit.listRoutes().pipe(timeout(7000), map(routes => ({
+      routes: routes.map(route => ({ id: route.id, label: route.routeCode.toLowerCase() === route.publicName.toLowerCase() ? route.routeCode : route.routeCode + ' · ' + route.publicName })),
+      directions: routes.flatMap(route => route.directions.map(direction => ({ id: direction.id, label: route.routeCode + ' · ' + direction.directionLabel }))),
+    })), catchError(() => of({ routes: [] as TrackingOption[], directions: [] as TrackingOption[] })));
   }
   jeepneys() {
     return this.fleet.listJeepneys().pipe(timeout(7000), map(rows => rows.map(row => ({ id: row.id, label: row.plateNo }))),

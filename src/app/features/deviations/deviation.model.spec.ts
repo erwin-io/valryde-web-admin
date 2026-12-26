@@ -3,12 +3,13 @@ import { eventRange, isCurrent, validEventPage, DeviationVehicle } from './devia
 describe('Route deviation status and event bounds', () => {
   const now = Date.parse('2026-12-22T00:00:30Z');
   const row: DeviationVehicle = {
-    jeepneyId: 'fixture', plateNo: 'ABC 123', operatorId: null, directionId: null,
+    jeepneyId: 'fixture', plateNo: 'ABC 123', operatorId: null, routeId: 'route', directionId: null,
     trackerStatus: 'ONLINE', locationStatus: 'CURRENT', routeCompliance: 'OFF_ROUTE',
     deviationDistanceM: 75, availableUntil: '2026-12-22T00:00:40Z', position: { fixTime: '2026-12-22T00:00:15Z' },
   };
   it('counts only confirmed live deviations and never treats stale, missing or expired facts as live', () => {
     expect(isCurrent(row, now - 5000, now)).toBe(true);
+    expect(isCurrent({ ...row, routeId:null }, now - 5000, now)).toBe(false);
     expect(isCurrent({ ...row, locationStatus: 'LAST_KNOWN' }, now - 5000, now)).toBe(false);
     expect(isCurrent({ ...row, routeCompliance: 'UNKNOWN' }, now - 5000, now)).toBe(false);
     expect(isCurrent({ ...row, trackerStatus: 'OFFLINE' }, now - 5000, now)).toBe(false);
@@ -28,5 +29,8 @@ describe('Route deviation status and event bounds', () => {
     expect(validEventPage({ events: [], nextOffset: null }, 0)).toBe(true);
     expect(validEventPage({ events: [], nextOffset: 51 }, 0)).toBe(false);
     expect(validEventPage({ events: [], nextOffset: 10050 }, 10000)).toBe(false);
+    const record = { id:'event', jeepneyId:'jeepney', routeId:'route', directionId:null, type:'ROUTE_DEVIATION' as const, stateRevision:'1', fixTime:'2026-12-22T00:00:15Z', distanceM:75, corridorM:50 };
+    expect(validEventPage({events:[record],nextOffset:null},0)).toBe(true);
+    expect(validEventPage({events:[{...record,routeId:''}],nextOffset:null},0)).toBe(false);
   });
 });

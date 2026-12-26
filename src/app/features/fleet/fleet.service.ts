@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { API_BASE_URL } from '../../core/api/api-config';
-import { EffectiveRouteDirection, FleetGroup, Jeepney } from './fleet.models';
+import { EffectiveRoute, FleetGroup, Jeepney } from './fleet.models';
 
 /**
  * Read-only Agent A fleet operations. Lists are unpaginated and unfiltered by contract; there is
@@ -23,11 +23,11 @@ export class FleetService {
   }
 
   /** Server-owned precedence; `409 ROUTE_ASSIGNMENT_CONFLICT` surfaces as an error. */
-  effectiveRoute(jeepneyId: string): Observable<EffectiveRouteDirection | null> {
+  effectiveRoute(jeepneyId: string): Observable<EffectiveRoute | null> {
     return this.http
-      .get<{ effectiveRouteDirection: EffectiveRouteDirection | null }>(
+      .get<{ effectiveRoute: EffectiveRoute | null }>(
         `${this.api}/jeepneys/${encodeURIComponent(jeepneyId)}/effective-route`,
       )
-      .pipe(map((b) => b.effectiveRouteDirection));
+      .pipe(map((b) => b.effectiveRoute));
   }
 }

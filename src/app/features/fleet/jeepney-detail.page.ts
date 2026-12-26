@@ -18,7 +18,7 @@ import { ApiProblem, toApiProblem } from '../../core/api/api-problem';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PageState } from '../../shared/ui/page-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
-import { EffectiveRouteDirection, JEEPNEY_STATUS, Jeepney } from './fleet.models';
+import { EffectiveRoute, JEEPNEY_STATUS, Jeepney } from './fleet.models';
 import { FleetService } from './fleet.service';
 import { FleetManagement } from './fleet-management';
 
@@ -44,7 +44,7 @@ export class JeepneyDetailPage implements OnInit {
   protected readonly jeepney = signal<Jeepney | null>(null);
   protected readonly routeState = signal<RouteState>('loading');
   protected readonly routeProblem = signal<ApiProblem | null>(null);
-  protected readonly route = signal<EffectiveRouteDirection | null>(null);
+  protected readonly route = signal<EffectiveRoute | null>(null);
   protected readonly badge = computed(() => {
     const j = this.jeepney();
     return j ? JEEPNEY_STATUS[j.status] : null;
@@ -82,6 +82,7 @@ export class JeepneyDetailPage implements OnInit {
 
   protected loadRoute(): void {
     this.routeState.set('loading');
+    this.route.set(null);
     this.routeProblem.set(null);
     this.service
       .effectiveRoute(this.jeepneyId())

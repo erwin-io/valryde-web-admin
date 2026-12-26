@@ -48,7 +48,7 @@ function validPosition(row: PositionRow, q: ReportQuery) {
 }
 function validEvent(row: ComplianceEvent, q: ReportQuery) {
   return (!q.jeepneyId || row.jeepneyId === q.jeepneyId) && UUID.test(row.jeepneyId) && UUID.test(row.id) &&
-    UUID.test(row.directionId) && ['ROUTE_DEVIATION', 'ROUTE_REENTRY'].includes(row.type) &&
+    UUID.test(row.routeId) && (row.directionId === null || UUID.test(row.directionId)) && ['ROUTE_DEVIATION', 'ROUTE_REENTRY'].includes(row.type) &&
     Number.isFinite(Date.parse(row.fixTime)) && Number.isFinite(row.distanceM) && row.distanceM >= 0 &&
     Number.isInteger(row.corridorM) && row.corridorM >= 1 && row.corridorM <= 5000;
 }

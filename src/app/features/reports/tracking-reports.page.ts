@@ -52,7 +52,7 @@ export class TrackingReportsPage {
   protected readonly to = signal(localDateTime(new Date(Date.now() + 60000)));
   protected readonly inputError = signal('');
   protected readonly positionColumns = ['time', 'latitude', 'longitude', 'speed', 'heading'];
-  protected readonly eventColumns = ['time', 'vehicle', 'direction', 'event', 'distance', 'corridor'];
+  protected readonly eventColumns = ['time', 'vehicle', 'route', 'direction', 'event', 'distance', 'corridor'];
   protected plate(id: string) { return this.vehicles().find(vehicle => vehicle.id === id)?.plateNo ?? id; }
 
   constructor() {
@@ -133,7 +133,7 @@ export class TrackingReportsPage {
       { heading: 'Speed km/h', value: r => r.speedKph }, { heading: 'Heading', value: r => r.heading },
     ]);
     else this.csv.download('valryde-compliance-history-page.csv', this.events(), [
-      { heading: 'Jeepney ID', value: r => r.jeepneyId }, { heading: 'Direction ID', value: r => r.directionId },
+      { heading: 'Jeepney ID', value: r => r.jeepneyId }, { heading: 'Route ID', value: r => r.routeId }, { heading: 'Recorded direction ID', value: r => r.directionId },
       { heading: 'Fix time (UTC)', value: r => r.fixTime }, { heading: 'Event', value: r => r.type },
       { heading: 'Distance metres', value: r => r.distanceM }, { heading: 'Corridor metres', value: r => r.corridorM },
     ]);

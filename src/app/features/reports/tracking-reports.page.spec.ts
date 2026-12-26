@@ -92,10 +92,14 @@ describe('Tracking reports and system health', () => {
     health(); page().kind.set('events'); page().submit();
     const req = http.expectOne(r => r.url === '/api/admin/tracking/compliance-events');
     expect(req.request.params.has('jeepneyId')).toBe(false);
-    req.flush({ events: [{ id, jeepneyId: id, directionId: id, type: 'ROUTE_REENTRY', fixTime: new Date().toISOString(),
+    req.flush({ events: [{ id, jeepneyId:id, routeId:id, directionId:null, type:'ROUTE_REENTRY', fixTime: new Date().toISOString(),
       distanceM: 12, corridorM: 75, stateRevision: '1' }], nextOffset: null });
     await fixture.whenStable(); expect(text()).toContain('Re-entry'); page().exportCsv();
     expect(download.mock.calls[0][0]).toBe('valryde-compliance-history-page.csv');
+    expect(download.mock.calls[0][1][0]).toMatchObject({routeId:id,directionId:null});
+    expect(download.mock.calls[0][2].map((column:{heading:string})=>column.heading)).toContain('Route ID');
+    expect(text()).toContain('Recorded direction ID');
+    expect(text()).toContain('Unknown');
     page().reloadHealth();
     http.expectOne('/api/admin/system/component-health').flush({}, { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable(); expect(text()).toContain('access denied'); expect(text()).not.toContain('Re-entry');

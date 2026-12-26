@@ -18,7 +18,7 @@ describe('Deviation page', () => {
     const socket = new Socket();
     vi.stubGlobal('WebSocket', class { constructor() { return socket; } });
     TestBed.configureTestingModule({
-      providers: [{ provide: TrackingOptions, useValue: { operators: () => of([]), directions: () => of([]), jeepneys: () => of([]) } }, provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
+      providers: [{ provide: TrackingOptions, useValue: { operators: () => of([]), network: () => of({routes:[{id:"route-1",label:"01K"}],directions:[]}), jeepneys: () => of([]) } }, provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
         { provide: AuthService, useValue: { token } }],
     });
     const fixture = TestBed.createComponent(DeviationPage);
@@ -27,14 +27,14 @@ describe('Deviation page', () => {
     const history = http.expectOne(req => req.url.endsWith('/compliance-events'));
     expect(history.request.params.get('limit')).toBe('50');
     expect(history.request.params.get('offset')).toBe('0');
-    history.flush({ events: [{ id: 'event', jeepneyId: 'v', directionId: 'route', type: 'ROUTE_REENTRY',
+    history.flush({ events: [{ id: 'event', jeepneyId: 'v', routeId:'route-1', directionId: null, type: 'ROUTE_REENTRY',
       fixTime: new Date(Date.now() - 1000).toISOString(), distanceM: 10, corridorM: 50, stateRevision: '1' }], nextOffset: null });
     socket.dispatchEvent(new Event('open'));
     socket.dispatchEvent(new MessageEvent('message', { data: '{"type":"ready","schemaVersion":1,"mode":"push"}' }));
     await vi.advanceTimersByTimeAsync(800);
     const url = 'http://localhost/api/admin/tracking/vehicles';
     http.expectOne(url).flush({ schemaVersion: 1, complete: true, snapshotAt: new Date().toISOString(), vehicles: [{
-      jeepneyId: 'v', plateNo: 'FIXTURE PLATE', operatorId: null, directionId: 'route',
+      jeepneyId: 'v', plateNo: 'FIXTURE PLATE', operatorId: null, routeId:'route-1', directionId: null,
       trackerStatus: 'ONLINE', locationStatus: 'CURRENT', routeCompliance: 'OFF_ROUTE', deviationDistanceM: 75,
       position: { fixTime: new Date(Date.now() - 1000).toISOString() }, availableUntil: new Date(Date.now() + 20000).toISOString(),
     }] });
@@ -42,6 +42,8 @@ describe('Deviation page', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('FIXTURE PLATE');
     expect(fixture.nativeElement.textContent).toContain('Re-entry');
+    expect(fixture.nativeElement.textContent).toContain('01K');
+    expect(fixture.nativeElement.textContent).toContain('Unknown');
     socket.dispatchEvent(new MessageEvent('message', { data: '{"type":"tracking-changed","schemaVersion":1}' }));
     await vi.advanceTimersByTimeAsync(800);
     http.expectOne(url).flush({}, { status: 403, statusText: 'Forbidden' });

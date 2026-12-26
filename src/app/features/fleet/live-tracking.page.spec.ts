@@ -15,7 +15,7 @@ describe('Live tracking page authorization', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
         { provide: AuthService, useValue: { token: signal(null), user: signal(null) } },
-        { provide: TrackingOptions, useValue: { operators: () => of([]), directions: () => of([]) } }],
+        { provide: TrackingOptions, useValue: { operators: () => of([]), network: () => of({routes:[],directions:[]}) } }],
     });
     const fixture = TestBed.createComponent(LiveTrackingPage);
     fixture.detectChanges();
@@ -29,7 +29,7 @@ describe('Live tracking page authorization', () => {
     button.click();
     fixture.detectChanges();
     expect(controls.hidden).toBe(false);
-    expect(controls.querySelectorAll('mat-select').length).toBe(3);
+    expect(controls.querySelectorAll('mat-select').length).toBe(4);
     fixture.destroy();
   });
 
@@ -43,7 +43,7 @@ describe('Live tracking page authorization', () => {
     const socket = new Socket();
     vi.stubGlobal('WebSocket', class { constructor() { return socket; } });
     TestBed.configureTestingModule({
-      providers: [{ provide: TrackingOptions, useValue: { operators: () => of([]), directions: () => of([]), jeepneys: () => of([]) } }, provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
+      providers: [{ provide: TrackingOptions, useValue: { operators: () => of([]), network: () => of({routes:[],directions:[]}), jeepneys: () => of([]) } }, provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: 'http://localhost/api' },
         { provide: AuthService, useValue: { token: auth, user: signal(null) } }],
     });
     TestBed.overrideComponent(LiveTrackingPage, { set: { template: '<div #map></div>{{ state() }} @for (v of vehicles(); track v.row.jeepneyId) { {{v.row.plateNo}} }' } });
@@ -56,7 +56,7 @@ describe('Live tracking page authorization', () => {
     await vi.advanceTimersByTimeAsync(800);
     const url = 'http://localhost/api/admin/tracking/vehicles';
     http.expectOne(url).flush({ schemaVersion: 1, complete: true, vehicles: [{
-      jeepneyId: 'v', plateNo: 'FIXTURE PLATE', operatorId: null, directionId: null,
+      jeepneyId: 'v', plateNo: 'FIXTURE PLATE', operatorId: null, routeId:'r1', directionId: null,
       trackerStatus: 'UNKNOWN', locationStatus: 'NONE', position: null, availableUntil: null,
     }] });
     await vi.advanceTimersByTimeAsync(1);

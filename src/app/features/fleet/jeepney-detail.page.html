@@ -1,6 +1,6 @@
 <app-page-header
   [title]="jeepney()?.plateNo ?? 'Jeepney'"
-  description="Registration management and server-resolved route assignment."
+  description="Registration management and server-resolved route-level assignment."
   [breadcrumbs]="breadcrumbs()"
 >
   @if (state() === 'ready' && jeepney(); as j) {
@@ -96,10 +96,20 @@
           @default {
             @if (route(); as r) {
               <dl>
-                <dt>Direction</dt>
-                <dd>{{ r.direction.directionLabel }}</dd>
-                <dt>From / to</dt>
-                <dd>{{ r.direction.originName }} → {{ r.direction.destinationName }}</dd>
+                <dt>Assigned route</dt>
+                <dd><a [routerLink]="['/transit/routes', r.routeId]">{{ r.route.routeCode }}@if (r.route.routeCode.toLowerCase() !== r.route.publicName.toLowerCase()) { · {{ r.route.publicName }} }</a></dd>
+                <dt>Route status</dt>
+                <dd>{{ r.route.status }}</dd>
+                <dt>Official directions</dt>
+                <dd>{{ r.directions.length }} in the current plan</dd>
+                <dt>Observed direction (last check)</dt>
+                <dd>
+                  @if (r.direction; as observed) {
+                    {{ observed.directionLabel }} · {{ observed.originName }} → {{ observed.destinationName }}
+                  } @else {
+                    <span class="unavailable">Unknown — no verified current direction</span>
+                  }
+                </dd>
                 <dt>Assigned via</dt>
                 <dd>
                   @if (r.source === 'GROUP' && r.groupId) {
@@ -122,7 +132,7 @@
           <h2 id="gate-title">Tracking context</h2>
           <p>
             Driver assignment can be managed above; group membership is available on fleet-group records. GPS device status and live location are available on their dedicated pages. The
-            driver directory reports active assignments; the API resolves the effective route.
+            driver directory reports active assignments; the API resolves the effective route and observes direction independently.
 
           </p>
         </div>

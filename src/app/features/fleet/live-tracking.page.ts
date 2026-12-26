@@ -50,23 +50,30 @@ export class LiveTrackingPage {
   protected readonly mapIssue = signal(false);
   protected readonly plate = signal('');
   protected readonly operator = signal('');
+  protected readonly route = signal('');
   protected readonly direction = signal('');
   protected readonly status = signal('');
   private readonly lookup = inject(TrackingOptions);
   private readonly namedOperators = signal<TrackingOption[]>([]);
+  private readonly namedRoutes = signal<TrackingOption[]>([]);
   private readonly namedDirections = signal<TrackingOption[]>([]);
   protected readonly operators = computed(() => mergeOptions(this.namedOperators(), [...this.rows().map(row => row.operatorId), this.operator()]));
+  protected readonly routes = computed(() => mergeOptions(this.namedRoutes(), [...this.rows().map(row => row.routeId), this.route()]));
+  protected readonly label = trackingLabel;
   protected readonly directions = computed(() => mergeOptions(this.namedDirections(), [...this.rows().map(row => row.directionId), this.direction()]));
   protected readonly activeFilters = computed(() => [
     this.operator() && 'Operator: ' + trackingLabel(this.operators(), this.operator()),
-    this.direction() && 'Direction: ' + trackingLabel(this.directions(), this.direction()),
+    this.route() && 'Route: ' + trackingLabel(this.routes(), this.route()),
+    this.direction() && 'Observed direction: ' + trackingLabel(this.directions(), this.direction()),
     this.status() && 'Tracker: ' + this.status(),
   ].filter(Boolean));
-  protected resetFilters() { this.operator.set(''); this.direction.set(''); this.status.set(''); }
+  protected resetFilters() { this.operator.set(''); this.route.set(''); this.direction.set(''); this.status.set(''); }
   protected readonly vehicles = computed(() => {
     const now = this.clock();
     const published = this.published();
-    return filterVehicles(this.rows(), this.plate(), this.operator(), this.direction(), this.status()).map(row => ({
+    // Assignment remains visible when telemetry expires; observed direction does not.
+    const currentRows = this.rows().map(row => row.directionId && (now >= published + 30_000 || row.locationStatus !== 'CURRENT' || !visiblePosition(row, now)) ? { ...row, directionId: null } : row);
+    return filterVehicles(currentRows, this.plate(), this.operator(), this.route(), this.direction(), this.status()).map(row => ({
       row, position: now >= published + 30_000 ? null : visiblePosition(row, now),
     }));
   });
@@ -74,11 +81,11 @@ export class LiveTrackingPage {
   constructor() {
     effect(onCleanup => {
       const token = this.auth.token();
-      this.namedOperators.set([]); this.namedDirections.set([]);
+      this.namedOperators.set([]); this.namedRoutes.set([]); this.namedDirections.set([]);
       if (!token) return;
       const operator = this.lookup.operators().subscribe(options => this.namedOperators.set(options));
-      const direction = this.lookup.directions().subscribe(options => this.namedDirections.set(options));
-      onCleanup(() => { operator.unsubscribe(); direction.unsubscribe(); });
+      const network = this.lookup.network().subscribe(options => { this.namedRoutes.set(options.routes); this.namedDirections.set(options.directions); });
+      onCleanup(() => { operator.unsubscribe(); network.unsubscribe(); });
     });
     const realtime = new TrackingRealtime({
       apiBase: this.api, pageUrl: window.location.href, token: () => this.auth.token(),

@@ -1,7 +1,8 @@
 import { StatusTone } from '../../shared/ui/status-badge';
+import type { RouteDirection, TransitRoute } from '../transit/transit.models';
 
 // Mirrors Agent A `JeepneySchema`, `FleetGroupSchema` (src/routes/fleet-routes.ts) and
-// `EffectiveRouteDirectionSchema` (src/routes/transit-routes.ts), valryde-api main 827738c.
+// EffectiveRoute response (src/routes/transit-routes.ts): route assignment and GPS direction are separate.
 export type JeepneyStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'ACTIVE' | 'INACTIVE' | 'REJECTED';
 export type FleetGroupStatus = 'ACTIVE' | 'INACTIVE';
 
@@ -28,20 +29,16 @@ export interface FleetGroup {
   updatedAt: string;
 }
 
-export interface EffectiveRouteDirection {
+export interface EffectiveRoute {
   source: 'DIRECT' | 'GROUP';
   assignmentId: string;
   groupId: string | null;
   activeFrom: string;
-  direction: {
-    id: string;
-    routeId: string;
-    directionLabel: string;
-    originName: string;
-    destinationName: string;
-    corridorM: number;
-    status: string;
-  };
+  routeId: string;
+  route: TransitRoute;
+  directions: RouteDirection[];
+  /** Current GPS-evidenced direction, not an assignment or first-direction fallback. */
+  direction: RouteDirection | null;
 }
 
 interface StatusPresentation {
