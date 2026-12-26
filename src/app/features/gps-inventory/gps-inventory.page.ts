@@ -1,3 +1,7 @@
+import { DatePipe } from '@angular/common';
+import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -14,6 +18,7 @@ import { Subscription } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { toApiProblem } from '../../core/api/api-problem';
 import { PageHeader } from '../../shared/ui/page-header';
+import { StatusBadge } from '../../shared/ui/status-badge';
 import { DeviceMapping, GpsSetupRequest, SETUP_STATUS, VERIFICATION_STATUS } from '../applications/applications.models';
 import { ApplicationsService } from '../applications/applications.service';
 
@@ -37,7 +42,7 @@ type MappingView =
 
 @Component({
   selector: 'app-gps-inventory-page',
-  imports: [FilterPanel, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatPaginatorModule, MatTableModule, TableEmpty, TableFrame, PageHeader, RouterLink],
+  imports: [DatePipe, MatCardModule, MatIconModule, MatProgressSpinnerModule, StatusBadge, FilterPanel, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatPaginatorModule, MatTableModule, TableEmpty, TableFrame, PageHeader, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="GPS device inventory" description="VALRYDE installation records, saved device mappings and separate vehicle tracker status." />
@@ -105,36 +110,115 @@ type MappingView =
         [hidePageSize]="true" (page)="setPage($event.pageIndex)" aria-label="Select page of GPS inventory" />
     </app-table-frame>
     @if (selected(); as row) {
-      <section aria-labelledby="mapping-title">
-        <h2 id="mapping-title">Mapping for {{ label(row.jeepneyId) }}</h2>
-        <p>Request ID: {{ row.id }}</p>
-        @if (mapping(); as state) {
-          @switch (state.kind) {
-            @case ('loading') { <p role="status">Loading saved mapping…</p> }
-            @case ('unmapped') { <p>No device has been mapped for this request.</p> }
-            @case ('error') { <p role="alert">Saved mapping unavailable: {{ state.message }}</p><button mat-stroked-button type="button" (click)="inspect(row)">Retry mapping</button> }
-            @case ('mapped') {
-              <dl>
-                <dt>VALRYDE device ID</dt><dd>{{ state.entry.gpsDeviceId }}</dd>
-                <dt>Serial number</dt><dd>{{ state.entry.serialNumber }}</dd>
-                <dt>IMEI</dt><dd>{{ state.entry.imei ?? 'Not provided' }}</dd>
-                <dt>Configured Traccar unique ID</dt><dd>{{ state.entry.traccarUniqueId }}</dd>
-                <dt>Mapped at</dt><dd><time [attr.datetime]="state.entry.mappedAt">{{ state.entry.mappedAt }}</time></dd>
-              </dl>
-              <p>Saved mapping only. This does not confirm the device exists or is online in Traccar.</p>
+      <section class="mapping-panel" aria-labelledby="mapping-title">
+        <mat-card class="mapping-card" appearance="outlined">
+          <div class="mapping-header">
+            <span class="mapping-icon" aria-hidden="true"><mat-icon>gps_fixed</mat-icon></span>
+            <div class="mapping-heading">
+              <h2 id="mapping-title">Mapping for {{ label(row.jeepneyId) }}</h2>
+              <p>VALRYDE GPS device record</p>
+            </div>
+            @if (mapping()?.kind === 'mapped') {
+              <app-status-badge label="Saved mapping" icon="link" tone="info" />
             }
-          }
-        }
-        <div class="mapping-actions"><a [routerLink]="['/applications/gps', row.id]">Open installation and mapping workflow</a>
-        <button mat-stroked-button type="button" (click)="close()">Close mapping</button></div>
+          </div>
+
+          <mat-card-content class="mapping-content">
+            <div class="mapping-request">
+              <span>Installation request ID</span>
+              <code>{{ row.id }}</code>
+            </div>
+            @if (mapping(); as state) {
+              @switch (state.kind) {
+                @case ('loading') {
+                  <div class="mapping-state" role="status">
+                    <mat-progress-spinner mode="indeterminate" diameter="24" aria-label="Loading mapping" />
+                    <p>Loading saved mapping…</p>
+                  </div>
+                }
+                @case ('unmapped') {
+                  <div class="mapping-state">
+                    <mat-icon aria-hidden="true">link_off</mat-icon>
+                    <div><h3>Not mapped</h3><p>No device has been mapped for this request.</p></div>
+                  </div>
+                }
+                @case ('error') {
+                  <div class="mapping-state mapping-error" role="alert">
+                    <mat-icon aria-hidden="true">error_outline</mat-icon>
+                    <div><h3>Saved mapping unavailable</h3><p>{{ state.message }}</p>
+                      <button mat-stroked-button type="button" (click)="inspect(row)">Retry mapping</button></div>
+                  </div>
+                }
+                @case ('mapped') {
+                  <h3 class="mapping-subtitle">Device identifiers</h3>
+                  <dl class="mapping-facts">
+                    <div class="mapping-fact"><dt>Serial number</dt><dd><code>{{ state.entry.serialNumber }}</code></dd></div>
+                    <div class="mapping-fact"><dt>Configured Traccar unique ID</dt><dd><code>{{ state.entry.traccarUniqueId }}</code></dd></div>
+                    <div class="mapping-fact"><dt>IMEI</dt><dd>
+                      @if (state.entry.imei) { <code>{{ state.entry.imei }}</code> }
+                      @else { <span class="mapping-missing">Not provided</span> }
+                    </dd></div>
+                    <div class="mapping-fact"><dt>VALRYDE device ID</dt><dd><code>{{ state.entry.gpsDeviceId }}</code></dd></div>
+                    <div class="mapping-fact"><dt>Mapped at</dt><dd><time [attr.datetime]="state.entry.mappedAt" [title]="state.entry.mappedAt">{{ state.entry.mappedAt | date: 'medium' }}</time></dd></div>
+                  </dl>
+                  <div class="mapping-note">
+                    <mat-icon aria-hidden="true">info_outline</mat-icon>
+                    <p>Saved mapping only. This does not confirm the device exists or is online in Traccar.</p>
+                  </div>
+                }
+              }
+            }
+          </mat-card-content>
+
+          <mat-card-actions align="end" class="mapping-actions">
+            <button mat-stroked-button type="button" (click)="close()">Close mapping</button>
+            <a mat-flat-button [routerLink]="['/applications/gps', row.id]">Open installation and mapping workflow</a>
+          </mat-card-actions>
+        </mat-card>
       </section>
     }
   `,
   styles: `.inventory-scroll { overflow: auto; max-height: 60vh; border: 1px solid var(--vr-border); border-radius: 12px; } .inventory-scroll th { position: sticky; top: 0; z-index: 2; background: var(--vr-surface-muted); } .controls { display: flex; flex-wrap: wrap; gap: 1rem; } label { display: grid; gap: .35rem; } table { border-collapse: collapse; width: 100%; text-align: start; }
     caption { text-align: start; font-weight: 600; padding: .5rem; }
     th, td { padding: .6rem; border-bottom: 1px solid var(--vr-border); text-align: start; overflow-wrap: anywhere; }
-    section { border: 1px solid var(--vr-border); padding: 1rem; margin-top: 1rem; }
-    dd { overflow-wrap: anywhere; } .inventory-search { width:min(100%,360px); margin-bottom:16px; } .mapping-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:16px; } :host > button { margin-block:12px; } button { min-height: 2rem; }`,
+    .inventory-search { width:min(100%,360px); margin-bottom:16px; } :host > button { margin-block:12px; } button { min-height: 2rem; }
+
+    .mapping-panel { margin-top: 24px; min-width: 0; }
+    .mapping-card { background: var(--vr-surface); border-color: var(--vr-border); border-radius: 12px; overflow: hidden; }
+    .mapping-header { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:20px 24px; border-bottom:1px solid var(--vr-border); }
+    .mapping-icon { display:grid; place-items:center; width:44px; height:44px; flex:0 0 44px; border-radius:10px; background:var(--vr-info-bg); color:var(--mat-sys-primary); }
+    .mapping-heading { flex:1 1 180px; min-width:0; }
+    .mapping-heading h2 { margin:0; font:var(--mat-sys-title-large); overflow-wrap:anywhere; }
+    .mapping-heading p { margin:4px 0 0; color:var(--vr-text-secondary); }
+    .mapping-content { padding:24px; }
+    .mapping-request { display:flex; flex-direction:column; gap:4px; margin:0 0 24px; min-width:0; }
+    .mapping-request span, .mapping-fact dt { color:var(--vr-text-secondary); font:var(--mat-sys-body-small); font-weight:500; }
+    .mapping-subtitle { margin:0 0 12px; font:var(--mat-sys-title-medium); }
+    .mapping-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; margin:0; padding:1px; background:var(--vr-border); border-radius:8px; overflow:hidden; }
+    .mapping-fact { display:grid; align-content:start; gap:8px; min-width:0; background:var(--vr-surface-muted); padding:16px; }
+    .mapping-fact:last-child { grid-column:1/-1; }
+    .mapping-fact dd { margin:0; font:var(--mat-sys-body-medium); font-weight:500; overflow-wrap:anywhere; }
+    .mapping-fact code, .mapping-request code { display:block; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:13px; overflow-wrap:anywhere; }
+    .mapping-missing { color:var(--vr-text-secondary); font-weight:400; }
+    .mapping-note, .mapping-state { display:flex; align-items:flex-start; gap:12px; border-radius:8px; padding:16px; }
+    .mapping-note { margin-top:20px; background:var(--vr-info-bg); color:var(--vr-text); }
+    .mapping-note mat-icon { color:var(--mat-sys-primary); }
+    .mapping-note p, .mapping-state p { margin:0; overflow-wrap:anywhere; }
+    .mapping-note mat-icon, .mapping-state mat-icon { flex:0 0 24px; }
+    .mapping-state { background:var(--vr-surface-muted); color:var(--vr-text-secondary); }
+    .mapping-state h3 { margin:0 0 4px; font:var(--mat-sys-title-small); color:var(--vr-text); }
+    .mapping-state > div { min-width:0; }
+    .mapping-state mat-progress-spinner { flex-shrink:0; }
+    .mapping-error { color:var(--vr-error); background:var(--vr-error-bg); }
+    .mapping-error button { margin-top:12px; }
+    .mapping-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:16px 24px; border-top:1px solid var(--vr-border); }
+    .mapping-actions a, .mapping-actions button { white-space:normal; min-height:36px; height:auto; text-align:center; }
+    @media(max-width:599.98px) {
+      .mapping-header, .mapping-content, .mapping-actions { padding:16px; }
+      .mapping-facts { grid-template-columns:minmax(0,1fr); }
+      .mapping-actions a, .mapping-actions button { flex:1 1 100%; padding-block:8px; }
+      .mapping-header app-status-badge { margin-left:0; }
+    }`,
 })
 export class GpsInventoryPage {
   private readonly http = inject(HttpClient);

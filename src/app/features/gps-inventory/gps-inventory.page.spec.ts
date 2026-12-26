@@ -46,6 +46,36 @@ describe('GPS inventory', () => {
     http.expectNone(r => r.method !== 'GET');
   });
 
+  it('presents saved mapping in a Material details card with clear labels, source note, and workflow controls', async () => {
+    http.expectOne(gps).flush({ requests: [first] });
+    http.expectOne(vehicles).flush(snapshot([{ jeepneyId: 'j1', plateNo: 'TEST-01', trackerStatus: 'ONLINE' }]));
+    await fixture.whenStable();
+    view();
+    const mappingRead = http.expectOne(map('r1'));
+    fixture.detectChanges();
+    expect(root().querySelector('mat-progress-spinner')).not.toBeNull();
+    mappingRead.flush({ mapping: { id: 'm1', gpsSetupRequestId: 'r1', jeepneyId: 'j1',
+      gpsDeviceId: 'd1', imei: '860000000000001', serialNumber: 'TEST-S1', traccarUniqueId: 'fixture',
+      mappedAt: '2026-12-21T00:00:00Z' } });
+    await fixture.whenStable();
+    const card = root().querySelector('section[aria-labelledby="mapping-title"] mat-card')!;
+    expect(card.querySelector('h2')?.textContent).toContain('Mapping for TEST-01');
+    expect(card.querySelector('app-status-badge')?.textContent).toContain('Saved mapping');
+    expect(card.querySelector('.mapping-request code')?.textContent).toBe('r1');
+    const facts = Array.from(card.querySelectorAll('.mapping-fact'));
+    expect(facts.map(fact => fact.querySelector('dt')?.textContent?.trim()))
+      .toEqual(['Serial number', 'Configured Traccar unique ID', 'IMEI', 'VALRYDE device ID', 'Mapped at']);
+    expect(facts.slice(0, 4).map(fact => fact.querySelector('dd')?.textContent?.trim()))
+      .toEqual(['TEST-S1', 'fixture', '860000000000001', 'd1']);
+    expect(facts[4].querySelector('time')?.getAttribute('datetime')).toBe('2026-12-21T00:00:00Z');
+    expect(card.querySelector('.mapping-note')?.textContent).toContain('Saved mapping only. This does not confirm the device exists or is online in Traccar.');
+    expect(card.querySelector('mat-card-actions a[href="/applications/gps/r1"]')).not.toBeNull();
+    const close = Array.from(card.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Close mapping')!;
+    close.click(); await fixture.whenStable();
+    expect(root().querySelector('section[aria-labelledby="mapping-title"]')).toBeNull();
+    http.expectNone(r => r.method !== 'GET');
+  });
+
   it('displays an existing saved mapping with no reported IMEI without inventing a value', async () => {
     http.expectOne(gps).flush({ requests: [first] });
     http.expectOne(vehicles).flush(snapshot([]));
@@ -55,7 +85,8 @@ describe('GPS inventory', () => {
       gpsDeviceId: 'd1', imei: null, serialNumber: 'TEST-S1', traccarUniqueId: 'fixture', mappedAt: '2026-12-21T00:00:00Z' } });
     await fixture.whenStable();
     const mapping = root().querySelector('section[aria-labelledby="mapping-title"]')!;
-    expect(mapping.textContent).toContain('IMEINot provided');
+    const imei = Array.from(mapping.querySelectorAll('.mapping-fact')).find(fact => fact.querySelector('dt')?.textContent?.trim() === 'IMEI');
+    expect(imei?.querySelector('dd')?.textContent?.trim()).toBe('Not provided');
     expect(mapping.textContent).toContain('TEST-S1');
     expect(mapping.textContent).toContain('fixture');
     http.expectNone(r => r.method !== 'GET');
