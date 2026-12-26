@@ -1,0 +1,75 @@
+<app-page-header title="Route change requests"
+  description="Review operator proposals to change a jeepney or fleet group's permanent route. Pending requests do not change assignments."
+  [breadcrumbs]="[{ label: 'Applications & Approvals' }, { label: 'Route change requests' }]">
+  <button mat-stroked-button type="button" (click)="load()">Refresh</button>
+</app-page-header>
+
+<section class="panel" aria-label="Route change requests">
+  <div class="filters">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Request status</mat-label>
+      <mat-select [ngModel]="status()" (ngModelChange)="changeStatus($event)">
+        <mat-option value="">All statuses</mat-option>
+        @for (entry of statuses; track entry[0]) {
+          <mat-option [value]="entry[0]">{{ entry[1].label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (scoped()) {
+      <p class="section-note">Showing requests for the selected fleet record.</p>
+      <a mat-button routerLink="/applications/route-changes">Show all vehicles and groups</a>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') { <app-page-state kind="loading" title="Loading route change requests…" /> }
+    @case ('denied') { <app-page-state kind="denied" [problem]="problem()" /> }
+    @case ('error') {
+      <app-page-state kind="error" title="Route change requests could not be loaded" [problem]="problem()" (retry)="load()" />
+    }
+    @default {
+      <p class="directory-summary" role="status">{{ total() }} matching requests</p>
+      <app-table-frame>
+        <table mat-table [dataSource]="requests()" aria-label="Route change requests">
+          <ng-container matColumnDef="target">
+            <th mat-header-cell *matHeaderCellDef>Target</th>
+            <td mat-cell *matCellDef="let row">
+              <a class="primary-cell" [routerLink]="['/applications/route-changes', row.id]" [queryParams]="detailQuery()">{{ targetOf(row) }}</a>
+              <span class="secondary-cell">{{ row.jeepneyId ? 'Jeepney' : 'Fleet group' }}</span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="operator">
+            <th mat-header-cell *matHeaderCellDef>Operator</th>
+            <td mat-cell *matCellDef="let row">{{ row.operatorName }}<span class="secondary-cell">Submitted by {{ row.submittedByName }}</span></td>
+          </ng-container>
+          <ng-container matColumnDef="currentRoute">
+            <th mat-header-cell *matHeaderCellDef>Current route at request</th>
+            <td mat-cell *matCellDef="let row">{{ row.currentRouteCode }}</td>
+          </ng-container>
+          <ng-container matColumnDef="requestedRoute">
+            <th mat-header-cell *matHeaderCellDef>Requested route</th>
+            <td mat-cell *matCellDef="let row">{{ row.routeCode }}</td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let row">
+              @let badge = statusOf(row);
+              <app-status-badge [label]="badge.label" [icon]="badge.icon" [tone]="badge.tone" />
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="submitted">
+            <th mat-header-cell *matHeaderCellDef>Submitted</th>
+            <td mat-cell *matCellDef="let row">{{ row.createdAt | date: 'medium' }}</td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr *matNoDataRow><td [attr.colspan]="columns.length">
+            <app-table-empty [filtered]="!!status() || scoped()" [message]="status() === 'PENDING' ? 'No pending route change requests' : 'No matching route change requests'" />
+          </td></tr>
+        </table>
+        <mat-paginator [length]="total()" [pageIndex]="page() - 1" [pageSize]="pageSize()"
+          [pageSizeOptions]="[10, 20, 50, 100]" (page)="changePage($event)" aria-label="Select page of route change requests" />
+      </app-table-frame>
+    }
+  }
+</section>

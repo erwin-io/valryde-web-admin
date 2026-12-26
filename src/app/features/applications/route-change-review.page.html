@@ -1,0 +1,73 @@
+<app-page-header title="Review route change request"
+  description="Review the permanent route proposed by the operator. Route directions are not selected by this action."
+  [breadcrumbs]="[{ label: 'Applications & Approvals' }, { label: 'Route change requests', link: '/applications/route-changes' }, { label: 'Review' }]">
+  <a mat-button routerLink="/applications/route-changes" [queryParams]="returnQuery()">Back to route change requests</a>
+  <button mat-stroked-button type="button" [disabled]="saving()" (click)="load()">Refresh</button>
+</app-page-header>
+@switch (state()) {
+  @case ('loading') { <app-page-state kind="loading" title="Loading route change request…" /> }
+  @case ('denied') { <app-page-state kind="denied" [problem]="problem()" /> }
+  @case ('not-found') { <app-page-state kind="not-found" message="No route change request with this identifier is visible." /> }
+  @case ('error') { <app-page-state kind="error" title="Route change request could not be loaded" [problem]="problem()" (retry)="load()" /> }
+  @default {
+    @if (change(); as request) {
+      <section class="panel details" aria-labelledby="request-title">
+        <h2 id="request-title">Request details</h2>
+        <dl>
+          <dt>Target</dt>
+          <dd>
+            @if (request.jeepneyId) {
+              <a [routerLink]="['/fleet/jeepneys', request.jeepneyId]">{{ targetOf(request) }}</a> · Jeepney
+            } @else {
+              <a [routerLink]="['/fleet/groups', request.groupId]">{{ targetOf(request) }}</a> · Fleet group
+            }
+          </dd>
+          <dt>Operator</dt><dd>{{ request.operatorName }}</dd>
+          <dt>Requester account</dt><dd><a [routerLink]="['/identity/users', request.submittedByUserId]">{{ request.submittedByName }}</a></dd>
+          <dt>Current route at request</dt><dd><a [routerLink]="['/transit/routes', request.currentRouteId]">{{ request.currentRouteCode }}</a></dd>
+          <dt>Requested route</dt><dd><a [routerLink]="['/transit/routes', request.routeId]">{{ request.routeCode }}</a></dd>
+          <dt>Reason</dt><dd>{{ request.reason || 'No reason provided' }}</dd>
+          <dt>Status</dt><dd>@if (badge(); as b) { <app-status-badge [label]="b.label" [icon]="b.icon" [tone]="b.tone" /> }</dd>
+          <dt>Submitted</dt><dd>{{ request.createdAt | date: 'medium' }}</dd>
+          @if (request.reviewedAt) {
+            <dt>Reviewed</dt><dd>{{ request.reviewedAt | date: 'medium' }}</dd>
+            <dt>Reviewer account</dt><dd>
+              @if (request.reviewedByUserId) { <a [routerLink]="['/identity/users', request.reviewedByUserId]">{{ request.reviewedByUserId }}</a> } @else { — }
+            </dd>
+            <dt>Review notes</dt><dd>{{ request.reviewNotes || 'No review notes' }}</dd>
+          }
+        </dl>
+      </section>
+
+      @if (saveProblem(); as problem) {
+        <div class="inline-alert action-alert" role="alert">
+          <span>{{ problem.message }} @if (stale()) { Refresh the request before trying another review. }</span>
+        </div>
+      }
+      @if (request.status === 'PENDING') {
+        <section class="panel route-change-review" aria-labelledby="review-title">
+          <h2 id="review-title">Administrator decision</h2>
+          <p class="section-note">Pending requests do not alter existing assignments. Approval performs the route change after server validation. Rejection leaves the existing assignment unchanged.</p>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Review notes</mat-label>
+            <textarea matInput rows="4" maxlength="2000" [formControl]="notes" [readonly]="saving() || stale()"></textarea>
+            <mat-hint>Required when rejecting; optional when approving.</mat-hint>
+            <mat-error>{{ notes.hasError('required') ? 'Enter a reason for rejection.' : 'Use no more than 2,000 characters.' }}</mat-error>
+          </mat-form-field>
+          <div class="form-actions">
+            <button mat-stroked-button type="button" [disabled]="saving() || stale()" (click)="review('REJECTED')">Reject request</button>
+            <button mat-flat-button type="button" [disabled]="saving() || stale()" (click)="review('APPROVED')">Approve request</button>
+          </div>
+        </section>
+      } @else {
+        <section class="panel details" aria-label="Final status">
+          @switch (request.status) {
+            @case ('APPROVED') { <p>The route change was approved. Review the current route on the fleet record.</p> }
+            @case ('REJECTED') { <p>This request was rejected without changing the route assignment.</p> }
+            @default { <p>This request was withdrawn and cannot be reviewed.</p> }
+          }
+        </section>
+      }
+    }
+  }
+}

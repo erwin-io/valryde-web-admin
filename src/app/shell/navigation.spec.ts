@@ -37,6 +37,7 @@ describe('NAVIGATION', () => {
     ['/fleet/groups/123', '/fleet/groups'],
     ['/applications/vehicles/123', '/applications/vehicles'],
     ['/applications/gps/123', '/applications/gps'],
+    ['/applications/route-changes/123', '/applications/route-changes'],
     ['/identity/admins/123', '/identity/admins'],
     ['/identity/commuters/456', '/identity/commuters'],
     ['/system/reports/tracking', '/system/reports/tracking'],

@@ -2,6 +2,16 @@ import { Routes } from '@angular/router';
 
 export const APPLICATION_ROUTES: Routes = [
   {
+    path: 'route-changes',
+    title: 'Route change requests · Valryde Admin',
+    loadComponent: () => import('./route-change-list.page').then(m => m.RouteChangeListPage),
+  },
+  {
+    path: 'route-changes/:requestId',
+    title: 'Review route change request · Valryde Admin',
+    loadComponent: () => import('./route-change-review.page').then(m => m.RouteChangeReviewPage),
+  },
+  {
     path: 'vehicles',
     title: 'Vehicle applications · Valryde Admin',
     loadComponent: () => import('./application-list.page').then((m) => m.ApplicationListPage),

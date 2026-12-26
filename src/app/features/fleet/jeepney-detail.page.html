@@ -74,6 +74,7 @@
 
       <section class="panel details" aria-labelledby="route-title">
         <h2 id="route-title">Effective route</h2>
+        <a mat-button routerLink="/applications/route-changes" [queryParams]="{ jeepneyId: j.id }">View route change requests</a>
         @switch (routeState()) {
           @case ('loading') {
             <app-page-state kind="loading" title="Resolving route…" />
