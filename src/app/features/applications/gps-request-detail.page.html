@@ -164,31 +164,30 @@
             </div>
           }
           <form [formGroup]="mappingForm" (ngSubmit)="submitMapping()" novalidate>
-            <div class="form-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>IMEI</mat-label>
-                <input matInput formControlName="imei" inputmode="numeric" maxlength="17" autocomplete="off" />
-                <mat-hint>14 to 17 digits.</mat-hint>
-                @if (mappingForm.controls.imei.invalid) {
-                  <mat-error>Enter 14 to 17 digits.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Serial number</mat-label>
-                <input matInput formControlName="serialNumber" maxlength="128" autocomplete="off" />
-                @if (mappingForm.controls.serialNumber.invalid) {
-                  <mat-error>Enter a serial number of up to 128 characters.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Traccar unique ID</mat-label>
-                <input matInput formControlName="traccarUniqueId" maxlength="128" autocomplete="off" />
-                <mat-hint>The device identifier configured in Traccar.</mat-hint>
-                @if (mappingForm.controls.traccarUniqueId.invalid) {
-                  <mat-error>Enter an identifier of up to 128 characters.</mat-error>
-                }
-              </mat-form-field>
-            </div>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+              <mat-label>IMEI</mat-label>
+              <input matInput formControlName="imei" inputmode="numeric" maxlength="17" autocomplete="off" />
+              <mat-hint>14 to 17 digits.</mat-hint>
+              @if (mappingForm.controls.imei.invalid) {
+                <mat-error>Enter 14 to 17 digits.</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+              <mat-label>Serial number</mat-label>
+              <input matInput formControlName="serialNumber" maxlength="128" autocomplete="off" />
+              <mat-hint>Up to 128 characters.</mat-hint>
+              @if (mappingForm.controls.serialNumber.invalid) {
+                <mat-error>Enter a serial number of up to 128 characters.</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+              <mat-label>Traccar unique ID</mat-label>
+              <input matInput formControlName="traccarUniqueId" maxlength="128" autocomplete="off" />
+              <mat-hint>The device identifier configured in Traccar.</mat-hint>
+              @if (mappingForm.controls.traccarUniqueId.invalid) {
+                <mat-error>Enter an identifier of up to 128 characters.</mat-error>
+              }
+            </mat-form-field>
             <div class="form-actions">
               <button mat-flat-button type="submit" [disabled]="saving()">Map device</button>
             </div>

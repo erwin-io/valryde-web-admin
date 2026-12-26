@@ -157,6 +157,27 @@ describe('GpsRequestDetailPage', () => {
 
 
   describe('device mapping', () => {
+    it('keeps the three outlined mapping fields in full-width vertical form rows with helper and error text', async () => {
+      await open({ status: 'SCHEDULED' });
+      const form = el().querySelector('section[aria-labelledby="mapping-title"] form')!;
+      const fields = Array.from(form.querySelectorAll('mat-form-field'));
+      expect(fields).toHaveLength(3);
+      expect(fields.map(field => field.querySelector('input')?.getAttribute('formcontrolname')))
+        .toEqual(['imei', 'serialNumber', 'traccarUniqueId']);
+      for (const field of fields) {
+        expect(field.parentElement).toBe(form);
+        expect(field.classList.contains('full')).toBe(true);
+        expect(field.querySelector('.mat-mdc-form-field-subscript-dynamic-size')).not.toBeNull();
+        expect(field.querySelector('mat-hint')).not.toBeNull();
+      }
+      await submitForm('mapping-title');
+      expect(text()).toContain('Enter 14 to 17 digits.');
+      expect(text()).toContain('Enter a serial number of up to 128 characters.');
+      expect(text()).toContain('Enter an identifier of up to 128 characters.');
+      expect(dialogOpen).not.toHaveBeenCalled();
+      http.expectNone(BASE + '/device-mapping');
+    });
+
     it('validates the IMEI before calling the API', async () => {
       await open({ status: 'SCHEDULED' });
       page().mappingForm.setValue({ imei: '12345', serialNumber: 'S-1', traccarUniqueId: 'dev-1' });
