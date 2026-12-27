@@ -2,6 +2,18 @@
 .filters { align-items: center; }
 .filters .section-note { margin: 0; }
 .details dd { overflow-wrap: anywhere; white-space: pre-wrap; }
-.route-change-review { display: grid; gap: 16px; }
-.route-change-review mat-form-field { width: 100%; }
-.route-change-review .form-actions { margin-top: 0; }
+// Use the same detail-card width, padding and title treatment as Request details.
+.route-change-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+
+  h2, .section-note { margin: 0; }
+  mat-form-field { width: 100%; min-inline-size: 0; }
+  textarea { resize: vertical; }
+  .form-actions { margin-top: 0; }
+}
+
+@media (max-width: 599.98px) {
+  .route-change-review .form-actions > button { flex: 1 1 160px; }
+}

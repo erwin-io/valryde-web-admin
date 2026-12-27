@@ -102,6 +102,10 @@ describe('route change requests', () => {
     expect(text(f)).toContain('New service area');
     expect(text(f)).toContain('Pending review');
     expect(text(f)).toContain('Pending requests do not alter existing assignments');
+    const decision = root(f).querySelector('section[aria-labelledby="review-title"]')!;
+    expect(decision.classList.contains('details')).toBe(true);
+    expect(decision.querySelector('mat-form-field textarea')).not.toBeNull();
+    expect(decision.querySelector('.form-actions')?.contains(button(f, 'Approve request'))).toBe(true);
     http.expectNone(REVIEW);
   });
 
