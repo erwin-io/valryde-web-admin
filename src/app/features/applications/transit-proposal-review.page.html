@@ -1,0 +1,65 @@
+<app-page-header title="Review new route proposal"
+  description="Consider an operator's suggested route. Approval accepts the suggestion for planning; it is not route publication."
+  [breadcrumbs]="[{label:'Applications & Approvals'}, {label:'New route proposals',link:'/applications/transit-proposals'}, {label:'Review'}]">
+  <a mat-button routerLink="/applications/transit-proposals">Back to proposals</a>
+  <button mat-stroked-button type="button" [disabled]="saving()" (click)="load()">Refresh</button>
+</app-page-header>
+@switch (state()) {
+  @case ('loading') { <app-page-state kind="loading" title="Loading route proposal…" /> }
+  @case ('denied') { <app-page-state kind="denied" [problem]="problem()" /> }
+  @case ('not-found') { <app-page-state kind="not-found" message="No route proposal with this identifier is visible." /> }
+  @case ('error') { <app-page-state kind="error" title="Route proposal could not be loaded" [problem]="problem()" (retry)="load()" /> }
+  @default {
+    @if (proposal(); as p) {
+      <section class="panel details" aria-labelledby="proposal-title">
+        <h2 id="proposal-title">Proposal details</h2>
+        <dl>
+          <dt>Proposed route code</dt><dd>{{ p.proposedRouteCode || 'Not specified' }}</dd>
+          <dt>Proposed name</dt><dd>{{ p.publicName }}</dd>
+          <dt>Origin</dt><dd>{{ p.originName }}</dd>
+          <dt>Destination</dt><dd>{{ p.destinationName }}</dd>
+          <dt>Operator</dt><dd>{{ p.operatorName }}</dd>
+          <dt>Requester account</dt><dd><a [routerLink]="['/identity/users',p.submittedByUserId]">{{ p.submittedByName }}</a></dd>
+          <dt>Reason</dt><dd>{{ p.reason }}</dd>
+          <dt>Status</dt><dd>@if (badge(); as b) { <app-status-badge [label]="b.label" [tone]="b.tone" [icon]="b.icon" /> }</dd>
+          <dt>Submitted</dt><dd>{{ p.createdAt | date:'medium' }}</dd>
+          @if (p.reviewedAt) {
+            <dt>Reviewed</dt><dd>{{ p.reviewedAt | date:'medium' }}</dd>
+            <dt>Reviewer account</dt><dd>@if (p.reviewedByUserId) { <a [routerLink]="['/identity/users',p.reviewedByUserId]">{{ p.reviewedByUserId }}</a> } @else { Not available }</dd>
+            <dt>Review notes</dt><dd>{{ p.reviewNotes || 'No review notes' }}</dd>
+          }
+        </dl>
+      </section>
+      @if (saveProblem(); as problem) {
+        <div class="inline-alert action-alert" role="alert">{{ problem.message }} @if (stale()) { Refresh the proposal before trying another review. }</div>
+      }
+      @if (p.status === 'PENDING') {
+        <section class="panel details route-change-review" aria-labelledby="review-title">
+          <h2 id="review-title">Administrator decision</h2>
+          <p class="section-note">Approval records this proposal for further planning. Create and validate any official route separately; all existing vehicle assignments remain unchanged.</p>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Review notes</mat-label>
+            <textarea matInput rows="4" maxlength="2000" [formControl]="notes" [readonly]="saving() || stale()"></textarea>
+            <mat-hint>Required when rejecting; optional when approving.</mat-hint>
+            <mat-error>{{ notes.hasError('required') ? 'Enter a reason for rejection.' : 'Use no more than 2,000 characters.' }}</mat-error>
+          </mat-form-field>
+          <div class="form-actions">
+            <button mat-stroked-button type="button" [disabled]="saving() || stale()" (click)="review('REJECTED')">Reject proposal</button>
+            <button mat-flat-button type="button" [disabled]="saving() || stale()" (click)="review('APPROVED')">Approve proposal</button>
+          </div>
+        </section>
+      } @else {
+        <section class="panel details" aria-label="Final status">
+          @switch (p.status) {
+            @case ('APPROVED') {
+              <p>Approved for planning. No official route has been created or activated by this decision. Check whether an official route already exists before drafting a new one.</p>
+              <div class="form-actions"><a mat-stroked-button routerLink="/transit/routes">Browse official routes</a><a mat-flat-button routerLink="/transit/routes/new">Create official route draft</a></div>
+            }
+            @case ('REJECTED') { <p>This proposal was rejected without changing any official route or assignment.</p> }
+            @default { <p>The operator withdrew this proposal. It cannot be reviewed.</p> }
+          }
+        </section>
+      }
+    }
+  }
+}

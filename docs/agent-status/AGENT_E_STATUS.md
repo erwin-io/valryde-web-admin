@@ -120,6 +120,11 @@
 
 ## Activity log (newest first; preserve prior entries)
 
+### 2026-12-28 05:46 PHT — #52 new route proposal review candidate
+- New Applications & Approvals → New route proposals list and review detail, scoped server pagination/status, reason and terminal state, review confirmation, rejection notes, and conflict refresh. Approval links to separate official route draft editor, not automatic publication or assignment. No new framework/dependencies or canonical route editor changes.
+- Lint/spec TypeScript and four rendered Angular HTTP/component tests passed; full build/regression in progress. No deployment or production mutation. Depends on API migration 019 and private proposal endpoints.
+- Next: Tech Lead code review, integration, and coordinated live acceptance.
+
 ### 2026-10-23 09:30 +08:00 — Claude takeover round 2: PR #8 corrections E8-01 and E8-02
 
 - Action / reason: Tech Lead directive `VALRYDE-CLAUDE-E-TAKEOVER-ROUND2-001` — Codex reached its usage limit; Claude resumes as sole Agent E owner to correct Agent G findings on PR #8. Codex's completed MapLibre editor and CSV reporting were verified intact and continued, not recreated.
